@@ -35,6 +35,13 @@ function applyVolume() {
   if (master) master.gain.value = muted ? 0 : vol * 0.8;
 }
 
+export function suspendAudio() {
+  if (ctx && ctx.state === 'running') ctx.suspend();
+}
+export function resumeAudio() {
+  if (ctx && ctx.state === 'suspended') ctx.resume();
+}
+
 export function audioNow() {
   return ctx ? ctx.currentTime : 0;
 }
@@ -156,6 +163,11 @@ export const sfx = {
   },
   lose() {
     [392, 330, 262, 196].forEach((f, i) => tone({ f, type: 'sine', dur: 0.4, vol: 0.1, at: audioNow() + i * 0.16 }));
+  },
+  // ギャップが開いた（カットインできる）
+  gap(at) {
+    tone({ at, f: 1318, type: 'triangle', dur: 0.09, vol: 0.08 });
+    tone({ at: (at ?? audioNow()) + 0.07, f: 1760, type: 'triangle', dur: 0.12, vol: 0.08 });
   },
   menu() {
     tone({ f: 1200, type: 'sine', dur: 0.04, vol: 0.05 });

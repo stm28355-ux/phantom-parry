@@ -43,17 +43,21 @@
           </div>
         </fieldset>
         <fieldset id="sec-d2"><legend>D2 速さ</legend></fieldset>
-        <fieldset id="sec-snd"><legend>音</legend>
+        <fieldset id="sec-snd"><legend>音と画面</legend>
           <label class="check"><input type="checkbox" id="mute"> 音を切る</label>
+          <label class="check"><input type="checkbox" id="shake"> 画面を揺らす</label>
         </fieldset>
       </div>
       <div class="col">
         <fieldset id="sec-d3"><legend>D3 ずれ</legend>
           <div class="calib">
-            <button id="calib-start">ずれを測る（4拍のあと、8拍に合わせて J）</button>
+            <div class="calib-btns">
+              <button id="calib-eye">目で測る（光に合わせて J）</button>
+              <button id="calib-ear">耳で測る（音に合わせて J）</button>
+            </div>
             <div class="beat" id="beat"></div>
-            <p id="calib-out">測ると、押すずれの平均が出ます。</p>
-            <button id="calib-use" class="hidden">押すずれに入れる</button>
+            <p id="calib-out">はじめに「目で測る」：4回の光のあと、8回の光に合わせて J。押すずれが決まります。次に「耳で測る」で音のずれが決まります。</p>
+            <button id="calib-use" class="hidden">入れる</button>
           </div>
         </fieldset>
         <fieldset id="sec-d4"><legend>D4 同時押し</legend>
@@ -75,10 +79,11 @@
     <div class="panel">
       <h2>止めています</h2>
       <div class="menu">
-        <button data-act="resume"><b>つづける</b><small>J</small></button>
-        <button data-act="retry"><b>やり直す</b></button>
-        <button data-act="quit"><b>やめる</b><small>K</small></button>
+        <button data-act="resume"><b>つづける</b><small>J・K・Esc</small></button>
+        <button data-act="retry"><b data-label="やり直す">やり直す</b><small>2回押す</small></button>
+        <button data-act="quit"><b data-label="やめる">やめる</b><small>2回押す</small></button>
       </div>
+      <p class="pause-keys"><kbd>A</kbd><kbd>D</kbd> 動く　<kbd>W</kbd> 跳ぶ　<kbd>S</kbd> 防ぐ・当たる瞬間でパリィ<br><kbd>J</kbd><kbd>K</kbd><kbd>L</kbd><kbd>U</kbd><kbd>I</kbd><kbd>O</kbd> 技（光る輪が重なる瞬間に次のキーでつなぐ）・ギャップでカットイン　<kbd>Space</kbd> フィナーレ</p>
     </div>
   </section>
 

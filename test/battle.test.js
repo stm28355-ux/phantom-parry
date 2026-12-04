@@ -165,3 +165,41 @@ test('データ：ローテーションのアーツがすべてある', () => {
     }
   }
 });
+
+test('よけた直後に元の列へ戻っても、届いた瞬間に外にいればよけた', () => {
+  const { h } = outcomeWith(0, (T) => [{ t: T - 150, k: 'left' }, { t: T + 30, k: 'right' }]);
+  assert.equal(h.outcome, 'just');
+});
+
+test('リンクの押しが遅いと「おそい」で止まる', () => {
+  const st = createBattle({ enemy: 'dozelamb', player: { weapons: ['blade', 'bow'] } });
+  advance(st, 1500, [{ t: 100, k: 'k0' }, { t: 100 + 400 + 130, k: 'k0' }]);
+  assert.equal(st.stats.link, 0);
+  assert.equal(st.stats.linkMiss, 1);
+  assert.ok(st.events.some((e) => e.type === 'linkMiss' && e.off > 0));
+});
+
+test('ギャップの外で押すと、しばらくカットインできない', () => {
+  const st = enemyTurn(3);
+  st.player.tp = 50;
+  const a = st.turn.arts[0];
+  advance(st, a.gapFrom + 300, [{ t: a.hits[0].T, k: 'guard' }, { t: a.gapFrom - 100, k: 'k0' }, { t: a.gapFrom + 100, k: 'k0' }]);
+  assert.equal(st.stats.cut, 0);
+  advance(st, a.gapFrom + 600, [{ t: a.gapFrom + 400, k: 'k0' }]);
+  assert.equal(st.stats.cut, 1);
+});
+
+test('トレーニングだけ自分の番を飛ばせる', () => {
+  const st = createBattle({ enemy: 'dummy' });
+  advance(st, 1000, [{ t: 100, k: 'pass' }]);
+  assert.equal(st.turn.kind, 'enemy');
+  const st2 = createBattle({ enemy: 'dozelamb' });
+  advance(st2, 1000, [{ t: 100, k: 'pass' }]);
+  assert.equal(st2.turn.kind, 'player');
+});
+
+test('締めの技（ピアス）からはつながらない', () => {
+  const st = createBattle({ enemy: 'dozelamb', player: { weapons: ['blade', 'bow'] } });
+  advance(st, 1500, [{ t: 100, k: 'k2' }, { t: 100 + 540, k: 'k2' }]);
+  assert.equal(st.stats.link, 0);
+});

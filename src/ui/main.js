@@ -2,12 +2,12 @@
 // 押した時刻はキーの出来事の時刻（event.timeStamp）を戦いの時計に直して渡す。
 // 計算は LAG ms 遅れて進め、少し遅れて届いた入力も正しい順に数える。絵は今の時刻で描く。
 
-import { createBattle, advance, laneAt, airAt } from '../core/battle.js';
+import { createBattle, advance, laneAt, airAt, dodgeCheck } from '../core/battle.js';
 import { KIND, ARTS } from '../data/enemies.js';
 import { WEAPONS } from '../data/weapons.js';
 import { makeTune } from '../core/tune.js';
 import { loadSettings, saveSettings, battleTune, DEFAULTS } from './settings.js';
-import { initAudio, setVolume, sfx, audioNow } from './sound.js';
+import { initAudio, setVolume, sfx, audioNow, suspendAudio, resumeAudio } from './sound.js';
 import { drawBattle, drawBackground, drawVignette, newView, laneX, OUT_UI, W, H, font } from './draw.js';
 import { VERSION } from '../version.js';
 
@@ -54,10 +54,27 @@ const CODE = {
   KeyJ: 'k0', KeyK: 'k1', KeyL: 'k2', KeyU: 'k3', KeyI: 'k4', KeyO: 'k5', Space: 'finale',
 };
 
+// 見切ったアーツ（ナイトメアログ）は端末に残す
+const SEEN_KEY = 'phantom-parry.seen.v1';
+function loadSeen() {
+  try {
+    return JSON.parse(localStorage.getItem(SEEN_KEY) || '[]');
+  } catch {
+    return [];
+  }
+}
+function saveSeen(set) {
+  try {
+    localStorage.setItem(SEEN_KEY, JSON.stringify([...set]));
+  } catch {
+    /* 残せなくても遊べる */
+  }
+}
+
 function startBattle(enemyId, from = 'title') {
   initAudio();
   // トレーニングは全部のアーツを知っている（札に種類が出る）
-  const st = createBattle({ enemy: enemyId, tune: battleTune(S), log: true, seen: enemyId === 'dummy' ? Object.keys(ARTS) : [] });
+  const st = createBattle({ enemy: enemyId, tune: battleTune(S), log: true, seen: enemyId === 'dummy' ? Object.keys(ARTS) : loadSeen() });
   const V = newView();
   V.enemyId = enemyId;
   V.banner = { text: 'あなたの番', color: '#ffe9a8', t0: 0, dur: 1100 };
@@ -67,7 +84,7 @@ function startBattle(enemyId, from = 'title') {
     t0: performance.now() + 500,
     pausedTotal: 0, paused: false, pauseAt: 0,
     inbox: [], sHeld: false, lastS: -1e9,
-    cued: new WeakSet(), pred: new Map(),
+    cued: new WeakSet(), gapCued: new WeakSet(), pred: new Map(), skip: false, seenN: st.seen.size,
     usedTech: false, endAt: 0, lastFrame: performance.now(),
   };
   show('battle');
@@ -83,41 +100,49 @@ function audioAt(x, bt) {
   return audioNow() + (x - bt) / 1000 - S.audioOffset / 1000;
 }
 
-// 絵の上の自分の列（まだ計算に入っていない入力も足す）
-function visLane(x) {
+// 影の自分：計算の自分に、まだ計算に入っていない入力（inbox）を足した物。絵と予測に使う
+function shadowPlayer(upTo) {
   const p = B.st.player;
-  let l = laneAt(p, x);
-  for (const i of B.inbox) {
-    if (i.t > x || (i.k !== 'left' && i.k !== 'right') || airAt(p, i.t)) continue;
-    l = Math.max(0, Math.min(2, l + (i.k === 'left' ? -1 : 1)));
+  const sp = { lane0: p.lane0, moves: p.moves.slice(), jumps: p.jumps.slice(), guard: p.guardFrom != null && p.guardFrom <= upTo };
+  const ins = B.inbox.filter((i) => i.t <= upTo).sort((a, b) => a.t - b.t);
+  for (const i of ins) {
+    if (i.k === 'left' || i.k === 'right') {
+      if (airAt(sp, i.t)) continue;
+      const cur = laneAt(sp, i.t);
+      const nl = Math.max(0, Math.min(2, cur + (i.k === 'left' ? -1 : 1)));
+      if (nl === cur) continue;
+      sp.moves.push({ t: i.t, lane: nl });
+      sp.moves.sort((a, b) => a.t - b.t);
+      sp.guard = false;
+    } else if (i.k === 'jump') {
+      if (airAt(sp, i.t)) continue;
+      sp.jumps.push({ start: i.t, end: i.t + B.st.tune.jumpMs });
+      sp.guard = false;
+    } else if (i.k === 'guard' || i.k === 'guardHold') {
+      if (!airAt(sp, i.t)) sp.guard = true;
+    } else if (i.k === 'guardUp') sp.guard = false;
   }
-  return l;
+  return sp;
 }
-function lastDodgeAt(x) {
-  const p = B.st.player;
-  let m = -Infinity;
-  for (const mv of p.moves) if (mv.t <= x) m = Math.max(m, mv.t);
-  for (const j of p.jumps) if (j.start <= x) m = Math.max(m, j.start);
-  for (const i of B.inbox) if (i.t <= x && (i.k === 'left' || i.k === 'right' || i.k === 'jump')) m = Math.max(m, i.t);
-  return m;
+function visLane(x) {
+  return laneAt(shadowPlayer(x), x);
 }
 
 // 当たる瞬間に音を先に鳴らす（計算の結果は 60ms 後に決まるので）
 function predictDodge(bt) {
   const st = B.st;
   if (st.turn?.kind !== 'enemy') return;
-  const p = st.player;
   for (const a of st.turn.arts)
     for (const h of a.hits) {
       if (h.outcome || B.pred.has(h.T) || bt < h.T || bt > h.T + 40) continue;
-      const lane = visLane(bt);
-      const lanes = h.lanes ?? [lane];
-      const safe = !lanes.includes(lane) || (KIND[h.kind].jump && airAt(p, bt));
-      if (!safe) continue;
-      const out = lastDodgeAt(bt) >= h.T - st.tune.stepEarly ? 'just' : 'step';
-      B.pred.set(h.T, out);
-      if (out === 'just') sfx.just();
+      const sp = shadowPlayer(bt);
+      const lanes = h.lanes ?? [laneAt(sp, h.T - st.tune.homeLock)];
+      const d = dodgeCheck(sp, lanes, KIND[h.kind], h.T, { ...st.tune, stepLate: 0 });
+      if (!d) continue;
+      B.pred.set(h.T, d.outcome);
+      if (d.outcome === 'just') sfx.just();
       else sfx.step();
+      showOutcome(d.outcome, h.T, 0);
     }
 }
 function predictParry(tp) {
@@ -134,6 +159,7 @@ function predictParry(tp) {
       if (!lanes.includes(lane)) continue;
       B.pred.set(h.T, 'parry');
       sfx.parry();
+      showOutcome('parry', tp, 0);
       return;
     }
 }
@@ -150,6 +176,11 @@ function cues(bt) {
     sfx.windup(audioAt(s, bt), (a.release - s) / 1000, color);
     sfx.release(audioAt(a.release, bt));
   }
+  for (const a of tr.arts) {
+    if (a.gapFrom == null || B.gapCued.has(a) || bt < a.gapFrom - 150) continue;
+    B.gapCued.add(a);
+    sfx.gap(audioAt(a.gapFrom, bt));
+  }
 }
 
 const PLAYER_Y = 470;
@@ -162,39 +193,49 @@ function shake(t, mag, dur = 220) {
   B.V.shake = { until: t + dur, dur, mag };
 }
 
+// 受けた結果の文字と光（予測で先に出したときは、計算の結果で二重に出さない）
+function showOutcome(out, t, dmg) {
+  const V = B.V;
+  const ui = OUT_UI[out];
+  if (out === 'hit') {
+    V.playerFlash = t;
+    shake(t, 8);
+    V.bursts.push({ x: V.px, y: 540, t0: t, color: '#ff6b7a' });
+    pop(`-${dmg}`, V.px, PLAYER_Y, '#ff6b7a', 30, 800, t);
+  } else if (out === 'guard') {
+    pop(`ガード -${dmg}`, V.px, PLAYER_Y, ui.color, 22, 800, t);
+  } else {
+    pop(ui.text, V.px, PLAYER_Y, ui.color, out === 'step' ? 20 : 28, 800, t);
+    if (out === 'parry') {
+      V.bursts.push({ x: V.px, y: 520, t0: t, color: '#7fe8ff' });
+      shake(t, 4, 120);
+    }
+    if (out === 'just') V.bursts.push({ x: V.px, y: 540, t0: t, color: '#ffe27a' });
+  }
+}
+
 function handleEvents(bt) {
   const st = B.st;
   const V = B.V;
   for (const ev of st.events) {
     switch (ev.type) {
       case 'outcome': {
-        const ui = OUT_UI[ev.outcome];
         const pr = B.pred.get(ev.T);
         if (pr !== ev.outcome) {
           if (ev.outcome === 'just') sfx.just();
           else if (ev.outcome === 'step') sfx.step();
           else if (ev.outcome === 'parry') sfx.parry();
-        }
-        if (ev.outcome === 'guard') sfx.guard();
-        if (ev.outcome === 'hit') {
-          sfx.hit();
-          V.playerFlash = ev.t;
-          shake(ev.t, 8);
-          V.bursts.push({ x: V.px, y: 540, t0: ev.t, color: '#ff6b7a' });
-          pop(`-${ev.dmg}`, V.px, PLAYER_Y, '#ff6b7a', 30);
-        } else if (ev.outcome === 'guard') {
-          pop(`ガード -${ev.dmg}`, V.px, PLAYER_Y, ui.color, 22);
-        } else {
-          pop(ui.text, V.px, PLAYER_Y, ui.color, ev.outcome === 'step' ? 20 : 28);
-          if (ev.outcome === 'parry') {
-            V.bursts.push({ x: V.px, y: 520, t0: ev.t, color: '#7fe8ff' });
-            shake(ev.t, 4, 120);
-          }
-          if (ev.outcome === 'just') V.bursts.push({ x: V.px, y: 540, t0: ev.t, color: '#ffe27a' });
+          else if (ev.outcome === 'guard') sfx.guard();
+          else if (ev.outcome === 'hit') sfx.hit();
+          showOutcome(ev.outcome, ev.t, ev.dmg);
         }
         if (ev.offset != null) V.offsets.push({ off: ev.offset, out: ev.outcome, kind: ev.outcome === 'just' || ev.outcome === 'step' ? 'step' : 'parry' });
         if (V.offsets.length > 40) V.offsets.shift();
         B.pred.delete(ev.T);
+        if (!B.training && st.seen.size !== B.seenN) {
+          B.seenN = st.seen.size;
+          saveSeen(st.seen);
+        }
         break;
       }
       case 'move':
@@ -207,6 +248,7 @@ function handleEvents(bt) {
         if (ev.who === 'player') V.banner = { text: ev.broken ? 'ブレイク！ あなたの番' : 'あなたの番', color: '#ffe9a8', t0: ev.t, dur: 1000 };
         else V.banner = { text: '敵の番', color: '#ff9fb0', t0: ev.t, dur: 900 };
         sfx.turn(ev.who === 'player');
+        if (ev.who === 'player' && B.training && B.skip) B.inbox.push({ t: st.t + 1, k: 'pass' });
         break;
       case 'tech': {
         B.usedTech = true;
@@ -227,17 +269,20 @@ function handleEvents(bt) {
         break;
       case 'link':
         sfx.link();
-        pop(ev.sw ? 'スイッチ' : 'リンク', V.px, 330, '#ffe9a8', 18, 500);
+        pop(ev.sw ? 'スイッチ' : 'リンク', V.px + 84, 470, '#ffe9a8', 18, 500);
         break;
       case 'linkMiss':
         sfx.linkMiss();
-        pop('はやい', V.px, 330, '#a9b4c8', 18, 500);
+        pop(ev.off < 0 ? 'はやい' : 'おそい', V.px + 84, 470, '#a9b4c8', 18, 600);
         break;
       case 'cut':
         sfx.cut();
         V.enemyFlash = ev.t;
         V.lastW = ev.w;
         pop(`${ev.name} ${ev.dmg}`, 640, ENEMY_Y, '#ffd166', 26);
+        break;
+      case 'cutMiss':
+        pop('ギャップの外', 1100, 490, '#a9b4c8', 15, 500);
         break;
       case 'cutNoTp':
         pop('TP がたりない', 1116, 490, '#a9b4c8', 16, 600);
@@ -267,8 +312,6 @@ function handleEvents(bt) {
 
 function frame(now) {
   requestAnimationFrame(frame);
-// 確かめ用（画面の外から今の戦いを見る）
-window.__pp = { get B() { return B; }, get S() { return S; } };
   g.setTransform(ratio, 0, 0, ratio, 0, 0);
   if (!B || screen === 'title' || screen === 'settings') {
     drawBackground(g, now, 1200);
@@ -297,7 +340,9 @@ window.__pp = { get B() { return B; }, get S() { return S; } };
   // 自分の列（絵はなめらかに）
   const target = laneX(visLane(bt));
   V.px += (target - V.px) * (1 - Math.exp(-dt / 26));
-  const guarding = B.sHeld && !airAt(st.player, bt);
+  const sp = shadowPlayer(bt);
+  const guarding = sp.guard && !airAt(sp, bt);
+  V.skip = B.skip;
   drawBattle(g, st, bt, V, { training: B.training, guarding });
   if (!B.usedTech && st.turn?.kind === 'player') {
     g.font = font(17);
@@ -310,12 +355,19 @@ window.__pp = { get B() { return B; }, get S() { return S; } };
   }
 }
 requestAnimationFrame(frame);
+// 確かめ用（画面の外から今の戦いを見る）
+window.__pp = { get B() { return B; }, get S() { return S; } };
 
 function pause() {
   if (!B || B.paused || B.st.result) return;
   B.paused = true;
   B.pauseAt = performance.now();
+  suspendAudio();
   show('pause');
+  document.querySelectorAll('#pause [data-label]').forEach((b) => {
+    b.textContent = b.dataset.label;
+    b.closest('button').dataset.armed = '';
+  });
   focusFirst($('pause'));
 }
 function resume() {
@@ -323,15 +375,18 @@ function resume() {
   B.pausedTotal += performance.now() - B.pauseAt;
   B.paused = false;
   B.inbox = [];
-  if (B.sHeld) {
-    B.sHeld = false;
-    B.inbox.push({ t: battleTime(performance.now()), k: 'guardUp' });
-  }
+  resumeAudio();
+  const t = battleTime(performance.now());
+  const holdS = down.has('KeyS') || down.has('ArrowDown');
+  if (B.sHeld && !holdS) B.inbox.push({ t, k: 'guardUp' });
+  if (holdS) B.inbox.push({ t, k: 'guardHold' });
+  B.sHeld = holdS;
   show('battle');
 }
 function quitBattle() {
   const from = B?.from || 'title';
   B = null;
+  resumeAudio();
   show(from);
 }
 
@@ -348,16 +403,26 @@ function showResult() {
   ];
   $('result-stats').innerHTML = items.map(([v, l]) => `<div><b>${v}</b><span>${l}</span></div>`).join('');
   show('result');
+  resultAt = performance.now();
   focusFirst($('result'));
 }
 
 // ── キー ──
+const down = new Set(); // いま押しているキー（止めた後につづけるときに見る）
+let resultAt = 0;
 addEventListener('keydown', (e) => {
+  down.add(e.code);
   initAudio();
   if (screen === 'battle' && B) {
     if (e.code === 'Escape') {
       e.preventDefault();
       pause();
+      return;
+    }
+    if (e.code === 'KeyQ' && B.training && !e.repeat) {
+      B.skip = !B.skip;
+      pop(B.skip ? '自分の番を飛ばす' : '自分の番を遊ぶ', 640, 470, '#ffe9a8', 20, 900, battleTime(performance.now()));
+      if (B.skip && B.st.turn?.kind === 'player') B.inbox.push({ t: toBattle(e.timeStamp), k: 'pass' });
       return;
     }
     const k = CODE[e.code];
@@ -382,6 +447,7 @@ addEventListener('keydown', (e) => {
   menuKey(e);
 });
 addEventListener('keyup', (e) => {
+  down.delete(e.code);
   if (screen === 'settings') capsKey(e, false);
   if (screen === 'battle' && B && (e.code === 'KeyS' || e.code === 'ArrowDown')) {
     B.sHeld = false;
@@ -391,6 +457,7 @@ addEventListener('keyup', (e) => {
 addEventListener('blur', () => {
   if (screen === 'battle') pause();
   held.clear();
+  down.clear();
   renderCaps();
 });
 document.addEventListener('visibilitychange', () => {
@@ -401,6 +468,8 @@ document.addEventListener('visibilitychange', () => {
 function menuKey(e) {
   const root = $(screen);
   if (!root) return;
+  // 結果の画面：出てすぐの押しと押しっぱなしは受けない（連打で飛ばない）
+  if (screen === 'result' && (e.repeat || performance.now() - resultAt < 700)) return;
   const btns = [...root.querySelectorAll('.menu button')];
   if (!btns.length) return;
   const i = btns.indexOf(document.activeElement);
@@ -416,13 +485,20 @@ function menuKey(e) {
     (btns[i] || btns[0]).click();
   } else if (['KeyK', 'Escape'].includes(e.code)) {
     e.preventDefault();
-    if (screen === 'pause') (e.code === 'Escape' ? resume() : quitBattle());
+    if (screen === 'pause') resume();
     else if (screen === 'result') quitBattle();
   }
 }
 
-function act(a) {
+function act(a, btn) {
   initAudio();
+  // 止める画面の「やり直す」「やめる」は2回押す（戦いのキーの押し間違いで終わらない）
+  if (screen === 'pause' && (a === 'retry' || a === 'quit') && btn && !btn.dataset.armed) {
+    btn.dataset.armed = '1';
+    btn.querySelector('b').textContent = `もう一度押すと${a === 'retry' ? 'やり直す' : 'やめる'}`;
+    sfx.menu();
+    return;
+  }
   sfx.ok();
   if (a === 'settings') show('settings');
   else if (a === 'resume') resume();
@@ -430,7 +506,7 @@ function act(a) {
   else if (a === 'quit') quitBattle();
   else startBattle(a);
 }
-document.querySelectorAll('[data-act]').forEach((b) => b.addEventListener('click', () => act(b.dataset.act)));
+document.querySelectorAll('[data-act]').forEach((b) => b.addEventListener('click', () => act(b.dataset.act, b)));
 
 // ── 設定と手触り ──
 const SLIDERS = [
@@ -489,6 +565,7 @@ function syncSettings() {
     d.out.textContent = fmt(d, v);
   }
   $('mute').checked = S.mute;
+  $('shake').checked = S.shake;
   document.querySelectorAll('#judge button').forEach((b) => b.classList.toggle('on', b.dataset.judge === S.judge));
   $('copied').textContent = '';
 }
@@ -502,6 +579,10 @@ document.querySelectorAll('#judge button').forEach((b) =>
 $('mute').addEventListener('change', () => {
   S.mute = $('mute').checked;
   setVolume(S.volume, S.mute);
+  saveSettings(S);
+});
+$('shake').addEventListener('change', () => {
+  S.shake = $('shake').checked;
   saveSettings(S);
 });
 $('try').addEventListener('click', () => startBattle('dummy', 'settings'));
@@ -522,30 +603,31 @@ $('copy').addEventListener('click', async () => {
   }
 });
 
-// D3 ずれを測る：4拍の後、8拍に合わせて J
-const calib = { on: false, beats: [], presses: [] };
-$('calib-start').addEventListener('click', () => {
+// D3 ずれを測る：目で測る（光だけ）→ 押すずれ、耳で測る（音だけ）→ 音のずれ（目とのちがい）
+const calib = { on: false, mode: 'eye', beats: [], presses: [] };
+function calibStart(mode) {
   initAudio();
   const n0 = performance.now() + 700;
   const a0 = audioNow() + 0.7 - S.audioOffset / 1000;
-  calib.on = true;
-  calib.beats = [];
-  calib.presses = [];
+  Object.assign(calib, { on: true, mode, beats: [], presses: [] });
   $('calib-use').classList.add('hidden');
-  $('calib-out').textContent = '4拍のあと、8拍に合わせて J を押す…';
+  $('calib-out').textContent = `4回の${mode === 'eye' ? '光' : '音'}のあと、8回に合わせて J を押す…`;
   for (let i = 0; i < 12; i++) {
     calib.beats.push({ t: n0 + i * 600, test: i >= 4 });
-    sfx.beat(a0 + i * 0.6, i % 4 === 0);
-    setTimeout(() => {
-      const el = $('beat');
-      el.classList.toggle('pre', i < 4);
-      el.classList.add('on');
-      setTimeout(() => el.classList.remove('on'), 120);
-    }, n0 + i * 600 - performance.now());
+    if (mode === 'ear') sfx.beat(a0 + i * 0.6, i % 4 === 0);
+    else
+      setTimeout(() => {
+        const el = $('beat');
+        el.classList.toggle('pre', i < 4);
+        el.classList.add('on');
+        setTimeout(() => el.classList.remove('on'), 110);
+      }, n0 + i * 600 - performance.now());
   }
   setTimeout(calibDone, n0 + 12 * 600 - performance.now());
-  $('calib-start').blur();
-});
+  document.activeElement?.blur();
+}
+$('calib-eye').addEventListener('click', () => calibStart('eye'));
+$('calib-ear').addEventListener('click', () => calibStart('ear'));
 function calibPress(ts) {
   calib.presses.push(ts);
 }
@@ -557,17 +639,22 @@ function calibDone() {
     if (Math.abs(b.t - p) <= 250) offs.push(p - b.t);
   }
   if (offs.length < 4) {
-    $('calib-out').textContent = `拍に合う押しが少なすぎました（${offs.length}回）。もう一度どうぞ。`;
+    $('calib-out').textContent = `合う押しが少なすぎました（${offs.length}回）。もう一度どうぞ。`;
     return;
   }
   const mean = offs.reduce((a, b) => a + b, 0) / offs.length;
   const sd = Math.sqrt(offs.reduce((a, b) => a + (b - mean) ** 2, 0) / offs.length);
-  calib.mean = Math.round(mean / 5) * 5;
-  $('calib-out').textContent = `平均 ${mean > 0 ? '+' : ''}${Math.round(mean)} ms（${mean > 0 ? '遅め' : '早め'}）、ばらつき ${Math.round(sd)} ms、${offs.length}回`;
+  const r5 = (v) => Math.max(-120, Math.min(120, Math.round(v / 5) * 5));
+  // 目：押すずれ＝平均。耳：音のずれ＝耳の平均 − 押すずれ（音が遅れて聞こえる分だけ早めに鳴らす）
+  calib.value = calib.mode === 'eye' ? r5(mean) : r5(mean - S.inputOffset);
+  const name = calib.mode === 'eye' ? '押すずれ' : '音のずれ';
+  $('calib-out').textContent = `平均 ${mean > 0 ? '+' : ''}${Math.round(mean)} ms、ばらつき ${Math.round(sd)} ms、${offs.length}回 → ${name} ${calib.value > 0 ? '+' : ''}${calib.value} ms`;
+  $('calib-use').textContent = `${name}に入れる`;
   $('calib-use').classList.remove('hidden');
 }
 $('calib-use').addEventListener('click', () => {
-  S.inputOffset = Math.max(-120, Math.min(120, calib.mean));
+  if (calib.mode === 'eye') S.inputOffset = calib.value;
+  else S.audioOffset = calib.value;
   saveSettings(S);
   syncSettings();
   $('calib-use').classList.add('hidden');
@@ -586,7 +673,7 @@ function capsKey(e, down) {
 }
 function renderCaps() {
   document.querySelectorAll('#caps span').forEach((s) => s.classList.toggle('on', held.has(s.dataset.code)));
-  if (held.size) $('caps-out').textContent = `いま ${held.size} 個を押している`;
+  $('caps-out').textContent = held.size ? `いま ${held.size} 個を押している` : 'いくつか同時に押して、全部が光るか見てください。光らないキーは、その組み合わせを鍵盤が拾えません。';
 }
 
 show('title');

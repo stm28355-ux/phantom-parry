@@ -18,7 +18,7 @@ export const font = (s, w = 700) => `${w} ${s}px ${FONT}`;
 export const KUI = {
   thrust: { color: '#6fe3ff', label: 'スラスト', how: 'move' },
   sweep: { color: '#ffa04d', label: 'スイープ', how: 'move' },
-  wave: { color: '#5aa0ff', label: 'ウェーブ', how: 'jump' },
+  wave: { color: '#ffd84d', label: 'ウェーブ', how: 'jump' },
   slam: { color: '#ff4d5e', label: 'スラム', how: 'guard' },
   grab: { color: '#c77dff', label: 'グラブ', how: 'moveOnly' },
 };
@@ -146,17 +146,7 @@ export function drawBackground(g, t, travel = 1200) {
     g.lineTo(q.x, q.y);
     g.stroke();
   }
-  // 手前の線（届く所）
-  const l0 = proj(-1.5, 0);
-  const r0 = proj(1.5, 0);
-  glow(g, '#c9b6ff', 12);
-  g.strokeStyle = 'rgba(220,205,255,0.7)';
-  g.lineWidth = 3;
-  g.beginPath();
-  g.moveTo(l0.x, l0.y);
-  g.lineTo(r0.x, r0.y);
-  g.stroke();
-  noGlow(g);
+  // 判定の線は描かない（足元が判定）
 }
 
 // ── 種類の印（札・凡例にも使う） ──
@@ -576,11 +566,90 @@ export function drawOmen(g, st, t) {
     g.restore();
     if (c.gap && i < cards.length) {
       // ギャップ（カットインできる間）
-      const gx = x + cw + gap / 2;
-      kindIcon(g, 'thrust', gx, y0 + ch / 2, 7, '#ffd166');
+      sparkle(g, x + cw + gap / 2, y0 + ch / 2, 8, '#ffd166');
     }
   });
   g.textAlign = 'left';
+}
+
+// 4つの光（ギャップの印）
+function sparkle(g, x, y, r, c) {
+  g.fillStyle = c;
+  g.beginPath();
+  for (let i = 0; i < 8; i++) {
+    const ang = (i * Math.PI) / 4;
+    const rad = i % 2 ? r * 0.28 : r;
+    g.lineTo(x + Math.cos(ang) * rad, y + Math.sin(ang) * rad);
+  }
+  g.closePath();
+  g.fill();
+}
+
+// 技の印（技の箱に、キーの文字と一緒に）
+const TECH_GLYPH = { slash: 'arc', slash2: 'arc2', crossedge: 'x', rise: 'up', pierce: 'line', arrow: 'arrow', pinning: 'pin', twin: 'twin', charge: 'orb' };
+export function techGlyph(g, id, x, y, r, c) {
+  const k = TECH_GLYPH[id] || 'arc';
+  g.save();
+  g.translate(x, y);
+  g.strokeStyle = c;
+  g.fillStyle = c;
+  g.lineWidth = Math.max(2, r * 0.22);
+  g.lineCap = 'round';
+  g.lineJoin = 'round';
+  const arrow = (dx, dy) => {
+    g.beginPath();
+    g.moveTo(-r + dx, r * 0.6 + dy);
+    g.lineTo(r * 0.7 + dx, -r * 0.6 + dy);
+    g.moveTo(r * 0.7 + dx, -r * 0.6 + dy);
+    g.lineTo(r * 0.1 + dx, -r * 0.55 + dy);
+    g.moveTo(r * 0.7 + dx, -r * 0.6 + dy);
+    g.lineTo(r * 0.55 + dx, -r * 0.05 + dy);
+    g.stroke();
+  };
+  if (k === 'arc' || k === 'arc2') {
+    g.beginPath();
+    g.arc(k === 'arc' ? -r * 0.3 : r * 0.3, 0, r, k === 'arc' ? -1.1 : Math.PI - 0.3, k === 'arc' ? 0.3 : Math.PI + 1.1);
+    g.stroke();
+  } else if (k === 'x') {
+    g.beginPath();
+    g.moveTo(-r, -r);
+    g.lineTo(r, r);
+    g.moveTo(r, -r);
+    g.lineTo(-r, r);
+    g.stroke();
+  } else if (k === 'up') {
+    g.beginPath();
+    g.arc(0, r, r * 1.4, -Math.PI * 0.8, -Math.PI * 0.2);
+    g.stroke();
+    g.beginPath();
+    g.moveTo(0, r * 0.4);
+    g.lineTo(0, -r);
+    g.stroke();
+  } else if (k === 'line') {
+    g.lineWidth = r * 0.35;
+    g.beginPath();
+    g.moveTo(-r, r);
+    g.lineTo(r, -r);
+    g.stroke();
+  } else if (k === 'arrow') arrow(0, 0);
+  else if (k === 'twin') {
+    arrow(-r * 0.35, r * 0.3);
+    arrow(r * 0.35, -r * 0.3);
+  } else if (k === 'pin') {
+    arrow(0, 0);
+    g.beginPath();
+    g.moveTo(-r, -r * 0.2);
+    g.lineTo(-r * 0.2, r);
+    g.stroke();
+  } else if (k === 'orb') {
+    g.beginPath();
+    g.arc(0, 0, r * 0.55, 0, Math.PI * 2);
+    g.fill();
+    g.beginPath();
+    g.arc(0, 0, r, 0, Math.PI * 2);
+    g.stroke();
+  }
+  g.restore();
 }
 
 function fit(g, s, w) {
@@ -1105,10 +1174,10 @@ const KEYS = ['J', 'K', 'L', 'U', 'I', 'O'];
 export function drawRightHud(g, st, t) {
   const p = st.player;
   const tr = st.turn;
-  const x0 = 968;
+  const x0 = 936;
   const y0 = 500;
   g.fillStyle = 'rgba(10,6,26,0.72)';
-  rr(g, x0, y0, 296, 206, 12);
+  rr(g, x0, y0, 330, 206, 12);
   g.fill();
   g.strokeStyle = 'rgba(190,170,255,0.3)';
   g.lineWidth = 2;
@@ -1134,9 +1203,9 @@ export function drawRightHud(g, st, t) {
     noGlow(g);
     const k = 1 - (t - gapArt.gapFrom) / (gapArt.gapTo - gapArt.gapFrom);
     g.fillStyle = 'rgba(255,209,102,0.3)';
-    g.fillRect(x0 + 130, y0 + 18, 150, 6);
+    g.fillRect(x0 + 150, y0 + 18, 160, 6);
     g.fillStyle = '#ffd166';
-    g.fillRect(x0 + 130, y0 + 18, 150 * Math.max(0, k), 6);
+    g.fillRect(x0 + 150, y0 + 18, 160 * Math.max(0, k), 6);
   } else {
     g.fillStyle = '#ff9fb0';
     g.fillText(tr?.kind === 'stagger' ? 'ブレイク！' : '敵の番', x0 + 16, y0 + 28);
@@ -1149,7 +1218,7 @@ export function drawRightHud(g, st, t) {
     const y = y0 + 42 + wi * 66;
     // 武器の印
     g.save();
-    g.translate(x0 + 26, y + 28);
+    g.translate(x0 + 22, y + 28);
     g.strokeStyle = Wd.color;
     g.lineWidth = 4;
     g.lineCap = 'round';
@@ -1163,8 +1232,9 @@ export function drawRightHud(g, st, t) {
     g.restore();
     for (let k = 0; k < 3; k++) {
       const idx = wi * 3 + k;
-      const x = x0 + 48 + k * 80;
+      const x = x0 + 42 + k * 94;
       let name;
+      let gid = Wd.base[k];
       let sub = '';
       let usable;
       let hot = false;
@@ -1173,6 +1243,7 @@ export function drawRightHud(g, st, t) {
           const sw = w !== cur.weapon;
           const nid = !sw && cur.node.branch?.[k] ? cur.node.branch[k] : Wd.base[k];
           name = Wd.techs[nid].name;
+          gid = nid;
           hot = !sw && !!cur.node.branch?.[k];
           sub = sw ? 'スイッチ' : hot ? '派生' : '';
           usable = true;
@@ -1189,7 +1260,7 @@ export function drawRightHud(g, st, t) {
       }
       g.globalAlpha = usable ? 1 : 0.42;
       g.fillStyle = hot ? 'rgba(255,233,168,0.18)' : 'rgba(255,255,255,0.06)';
-      rr(g, x, y, 76, 56, 8);
+      rr(g, x, y, 90, 56, 8);
       g.fill();
       g.strokeStyle = hot ? '#ffe9a8' : 'rgba(220,210,255,0.35)';
       g.lineWidth = hot ? 2.5 : 1.5;
@@ -1203,13 +1274,14 @@ export function drawRightHud(g, st, t) {
       g.textAlign = 'center';
       g.fillText(KEYS[idx], x + 15, y + 20);
       g.textAlign = 'left';
+      techGlyph(g, gid, x + 72, y + 16, 9, mine ? Wd.color : '#ffd166');
       g.fillStyle = '#ffffff';
-      g.font = font(12);
-      g.fillText(fit(g, name, 70), x + 4, y + 44);
+      g.font = font(name.length > 7 ? 10 : 12);
+      g.fillText(fit(g, name, 84), x + 4, y + 46);
       if (sub) {
         g.fillStyle = hot ? '#ffe9a8' : '#c9bfff';
         g.font = font(10);
-        g.fillText(sub, x + 30, y + 19);
+        g.fillText(sub, x + 29, y + 19);
       }
       g.globalAlpha = 1;
     }
@@ -1219,14 +1291,14 @@ export function drawRightHud(g, st, t) {
   g.globalAlpha = ready ? 1 : 0.4;
   if (ready) glow(g, '#ffd166', 12 + 6 * Math.sin(t / 120));
   g.fillStyle = ready ? 'rgba(255,209,102,0.25)' : 'rgba(255,255,255,0.05)';
-  rr(g, x0 + 48, y0 + 176, 236, 24, 8);
+  rr(g, x0 + 42, y0 + 176, 276, 24, 8);
   g.fill();
   noGlow(g);
   g.fillStyle = '#ffe9a8';
   g.font = font(13, 800);
-  g.fillText('Space', x0 + 58, y0 + 193);
+  g.fillText('Space', x0 + 52, y0 + 193);
   g.fillStyle = '#fff';
-  g.fillText('フィナーレ（TP 100）', x0 + 112, y0 + 193);
+  g.fillText('フィナーレ（TP 100）', x0 + 106, y0 + 193);
   g.globalAlpha = 1;
 }
 
@@ -1268,7 +1340,7 @@ export function drawPops(g, t, V) {
 // ── トレーニング：種類と受け方の表・ずれの帯 ──
 export function drawTraining(g, st, t, V) {
   g.fillStyle = 'rgba(10,6,26,0.72)';
-  rr(g, 16, 150, 236, 214, 12);
+  rr(g, 16, 150, 236, 244, 12);
   g.fill();
   g.fillStyle = '#efe8ff';
   g.font = font(15, 800);
@@ -1285,6 +1357,9 @@ export function drawTraining(g, st, t, V) {
     g.fillText(HOW_TEXT[ui.how], 96, y + 7);
     y += 32;
   }
+  g.fillStyle = V.skip ? '#ffe9a8' : '#a99fd0';
+  g.font = font(12);
+  g.fillText(`Q 自分の番を飛ばす：${V.skip ? '入' : '切'}`, 30, y + 2);
   // ずれの帯：0 が届いた瞬間。黄の幅＝ジャストステップ、水色＝パリィ
   const tn = st.tune;
   const cx = 640;
@@ -1333,6 +1408,29 @@ export function drawVignette(g) {
   g.fillRect(0, 0, W, H);
 }
 
+// ギャップ：カットインできる間を、自分の上でも知らせる
+export function drawGapCue(g, st, t, V) {
+  const tr = st.turn;
+  if (tr?.kind !== 'enemy') return;
+  const a = tr.arts.find((x) => x.gapFrom != null && t >= x.gapFrom && t <= x.gapTo && !x.cut);
+  if (!a) return;
+  const k = (t - a.gapFrom) / (a.gapTo - a.gapFrom);
+  const can = st.player.tp >= Math.min(...WEAPONS[st.player.weapons[0]].cut.map((c) => c.tp));
+  g.save();
+  g.globalAlpha = 1 - k * 0.6;
+  g.font = font(20, 800);
+  g.textAlign = 'center';
+  glow(g, '#ffd166', 16);
+  g.fillStyle = can ? '#ffd166' : '#a9b4c8';
+  g.fillText(can ? 'カットイン！' : 'カットイン（TP がたりない）', V.px, 412);
+  noGlow(g);
+  g.fillStyle = 'rgba(255,209,102,0.35)';
+  g.fillRect(V.px - 60, 420, 120, 4);
+  g.fillStyle = '#ffd166';
+  g.fillRect(V.px - 60, 420, 120 * (1 - k), 4);
+  g.restore();
+}
+
 // まとめて描く
 export function drawBattle(g, st, t, V, opts = {}) {
   g.save();
@@ -1347,6 +1445,7 @@ export function drawBattle(g, st, t, V, opts = {}) {
   drawPlayer(g, st, t, V, opts.guarding);
   drawAttacks(g, st, t, 'shapes');
   drawLinkRing(g, st, t, V);
+  drawGapCue(g, st, t, V);
   g.restore();
   drawVignette(g);
   drawOmen(g, st, t);

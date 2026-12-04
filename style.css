@@ -51,6 +51,8 @@ legend { padding: 0 8px; font-weight: 800; color: #ffe9a8; }
 .calib { display: grid; grid-template-columns: 1fr 64px; gap: 10px; align-items: center; }
 .calib button { padding: 10px; border-radius: 10px; border: 2px solid rgba(200,180,255,0.35); background: rgba(255,255,255,0.06); }
 .calib p { grid-column: 1 / -1; margin: 2px 0; font-size: 14px; }
+.calib-btns { display: flex; flex-direction: column; gap: 6px; }
+.pause-keys { margin: 18px 0 0; font-size: 14px; line-height: 2; color: #d9d0ff; }
 .beat { width: 56px; height: 56px; border-radius: 50%; border: 3px solid rgba(200,180,255,0.4); }
 .beat.on { background: #ffd166; border-color: #fff; box-shadow: 0 0 20px #ffd166; }
 .beat.pre.on { background: #9d7bff; box-shadow: 0 0 20px #9d7bff; }

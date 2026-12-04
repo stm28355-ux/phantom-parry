@@ -11,6 +11,7 @@ export const DEFAULT_TUNE = Object.freeze({
   jumpMs: 500, // 跳んでいる長さ
   homeLock: 300, // ホーミングの列が決まるのは届く何 ms 前
   parryBrk: 30, // パリィ1回でたまるブレイク（スラムは2倍）
+  cutLock: 400, // ギャップの外で技のキーを押したら、何 ms カットインを出せない
   travel: Object.freeze({ far: 1200, mid: 900, near: 600 }), // 届くまでの時間
 });
 

@@ -1,6 +1,7 @@
 // 武器と技。技は「ノード」：base はキーごとの最初の技、branch は「リンクでそのキーを押したら何になるか」。
 // hitAt：技を始めてから当たるまでの ms（複数可、pow は当たりごと）。link：つなぎ目の真ん中の ms（なければつなげない）。
-// dur：技の長さ。brk：ブレイクの値。cut：カットイン（ギャップで同じキー）。
+// dur：技の長さ。brk：ブレイクの値（締めの技と派生だけ）。cut：カットイン（ギャップで同じキー）。
+// link が null の技は締め（そこでコンボが止まる）。同じキーの連打より派生の道が強くなるように。
 
 export const RANGE = ['near', 'mid', 'far'];
 
@@ -9,11 +10,11 @@ export const WEAPONS = {
     name: 'ブレード', range: 'near', maxChain: 4, color: '#e8d27a',
     base: ['slash', 'rise', 'pierce'],
     techs: {
-      slash: { name: 'スラッシュ', hitAt: [130], pow: [1.0], link: 400, dur: 560, brk: 4, branch: { 0: 'slash2' } },
-      slash2: { name: 'リターン', hitAt: [130], pow: [1.1], link: 400, dur: 560, brk: 4, branch: { 1: 'crossedge' } },
-      crossedge: { name: 'クロスエッジ', hitAt: [120, 260], pow: [1.0, 1.2], link: 520, dur: 700, brk: 10, branch: {} },
-      rise: { name: 'ライズ', hitAt: [160], pow: [1.3], link: 460, dur: 620, brk: 7, branch: {} },
-      pierce: { name: 'ピアス', hitAt: [230], pow: [1.6], link: 540, dur: 720, brk: 9, branch: {} },
+      slash: { name: 'スラッシュ', hitAt: [130], pow: [1.0], link: 400, dur: 560, brk: 0, branch: { 0: 'slash2' } },
+      slash2: { name: 'リターン', hitAt: [130], pow: [1.1], link: 400, dur: 560, brk: 0, branch: { 1: 'crossedge' } },
+      crossedge: { name: 'クロスエッジ', hitAt: [120, 260], pow: [1.0, 1.2], link: 520, dur: 700, brk: 6, branch: {} },
+      rise: { name: 'ライズ', hitAt: [160], pow: [1.2], link: 460, dur: 620, brk: 0, branch: {} },
+      pierce: { name: 'ピアス', hitAt: [230], pow: [1.6], link: null, dur: 720, brk: 8, branch: {} },
     },
     cut: [
       { name: 'クイックカット', pow: 1.2, brk: 10, tp: 20 },
@@ -25,10 +26,10 @@ export const WEAPONS = {
     name: 'ボウ', range: 'far', maxChain: 3, color: '#9fd39a', tpBonus: 2,
     base: ['arrow', 'twin', 'charge'],
     techs: {
-      arrow: { name: 'アロー', hitAt: [180], pow: [0.9], link: 440, dur: 600, brk: 3, branch: { 2: 'pinning' } },
-      pinning: { name: 'ピンニング', hitAt: [220], pow: [1.6], link: 560, dur: 760, brk: 14, branch: {} },
-      twin: { name: 'ツインショット', hitAt: [160, 300], pow: [0.6, 0.6], link: 480, dur: 640, brk: 4, branch: {} },
-      charge: { name: 'チャージ', hitAt: [420], pow: [1.8], link: 680, dur: 860, brk: 8, branch: {} },
+      arrow: { name: 'アロー', hitAt: [180], pow: [0.9], link: 440, dur: 600, brk: 0, branch: { 2: 'pinning' } },
+      pinning: { name: 'ピンニング', hitAt: [220], pow: [1.6], link: 560, dur: 760, brk: 8, branch: {} },
+      twin: { name: 'ツインショット', hitAt: [160, 300], pow: [0.5, 0.5], link: 480, dur: 640, brk: 0, branch: {} },
+      charge: { name: 'チャージ', hitAt: [420], pow: [1.8], link: null, dur: 860, brk: 6, branch: {} },
     },
     cut: [
       { name: 'スナップショット', pow: 1.0, brk: 8, tp: 20 },

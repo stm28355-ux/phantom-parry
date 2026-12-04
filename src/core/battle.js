@@ -47,6 +47,7 @@ export function createBattle(opts = {}) {
       guards: [],
       guardFrom: null,
       lastS: -1e9,
+      cutLockUntil: -1e9,
     },
     enemy: {
       def,
@@ -186,6 +187,20 @@ function applyInput(st, inp) {
     case 'finale':
       finale(st, t);
       return;
+    case 'guardHold': {
+      // 止めた後につづけたとき、S を押したままなら防いだまま戻す（パリィにはならない）
+      if (airAt(p, t)) return;
+      if (p.guardFrom == null) p.guardFrom = t;
+      return;
+    }
+    case 'pass': {
+      // トレーニングだけ：自分の番を飛ばす（よけの練習）
+      const tr = st.turn;
+      if (!st.training || tr?.kind !== 'player' || tr.cur || tr.ending) return;
+      tr.ending = true;
+      schedule(st, t + 300, 'playerEnd');
+      return;
+    }
     default: {
       const m = /^k([0-5])$/.exec(inp.k);
       if (!m) return;
@@ -335,6 +350,26 @@ function startEnemyTurn(st, t0, first = false) {
   if (!first) emit(st, { type: 'turn', who: 'enemy' });
 }
 
+// よけたか：届いた瞬間か、届いた少し後（stepLate）に危ない列の外（ウェーブは空中）なら、よけた。
+// 危ない列から出た時刻が届く stepEarly ms 前より後ならジャストステップ。画面の予測も同じ計算を使う。
+export function dodgeCheck(p, lanes, K, T, tn) {
+  const safe = (x) => !lanes.includes(laneAt(p, x)) || (K.jump && airAt(p, x));
+  const x = safe(T) ? T : safe(T + tn.stepLate) ? T + tn.stepLate : null;
+  if (x == null) return null;
+  const pts = [];
+  for (const m of p.moves) if (m.t <= x) pts.push(m.t);
+  for (const j of p.jumps) if (j.start <= x) pts.push(j.start);
+  pts.sort((a, c) => c - a);
+  let since = -Infinity;
+  for (const c of pts) {
+    if (!safe(c - 0.5)) {
+      since = c;
+      break;
+    }
+  }
+  return { outcome: since >= T - tn.stepEarly ? 'just' : 'step', offset: Number.isFinite(since) ? Math.round(since - T) : null };
+}
+
 function resolveHit(st, art, h, now) {
   const p = st.player;
   const e = st.enemy;
@@ -342,26 +377,12 @@ function resolveHit(st, art, h, now) {
   const T = h.T;
   const K = KIND[h.kind];
   if (!h.lanes) h.lanes = [laneAt(p, T - tn.homeLock)];
-  const lateT = T + tn.stepLate;
-  const safe = (x) => !h.lanes.includes(laneAt(p, x)) || (K.jump && airAt(p, x));
   let outcome;
   let offset = null; // 押した時刻と届いた時刻のずれ（ms、トレーニングで見せる）
-  if (safe(lateT)) {
-    const pts = [];
-    for (const m of p.moves) if (m.t <= lateT) pts.push(m.t);
-    for (const j of p.jumps) {
-      if (j.start <= lateT) pts.push(j.start);
-    }
-    pts.sort((a, b) => b - a);
-    let since = -Infinity;
-    for (const c of pts) {
-      if (!safe(c - 0.5)) {
-        since = c;
-        break;
-      }
-    }
-    outcome = since >= T - tn.stepEarly ? 'just' : 'step';
-    if (Number.isFinite(since)) offset = Math.round(since - T);
+  const dodge = dodgeCheck(p, h.lanes, K, T, tn);
+  if (dodge) {
+    outcome = dodge.outcome;
+    offset = dodge.offset;
   } else if (K.guard && !airAt(p, T)) {
     const presses = p.sPress.filter((s) => s.valid && s.t >= T - tn.parryEarly && s.t <= T + tn.parryLate && !airAt(p, s.t));
     outcome = presses.length ? 'parry' : holdingAt(p, T) ? 'guard' : 'hit';
@@ -434,8 +455,11 @@ function checkBreak(st, t) {
 
 function cutIn(st, idx, t) {
   const p = st.player;
+  if (t < p.cutLockUntil) return;
   const a = st.turn.arts.find((x) => x.gapFrom != null && t >= x.gapFrom && t <= x.gapTo);
   if (!a || a.cut) {
+    // ギャップの外で押すと、しばらく出せない（連打よけ）
+    p.cutLockUntil = t + st.tune.cutLock;
     emit(st, { type: 'cutMiss' });
     return;
   }
@@ -489,11 +513,10 @@ function techKey(st, idx, t) {
         emit(st, { type: 'link', off: Math.round(t - center), sw });
         return;
       }
-      if (t < center - tn.linkHalf) {
-        c.failed = true;
-        st.stats.linkMiss++;
-        emit(st, { type: 'linkMiss', off: Math.round(t - center) });
-      }
+      // 外れた（早すぎ・遅すぎ）：そこで止まる
+      c.failed = true;
+      st.stats.linkMiss++;
+      emit(st, { type: 'linkMiss', off: Math.round(t - center) });
     }
     return;
   }

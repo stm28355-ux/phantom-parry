@@ -43,13 +43,13 @@ export const ARTS = {
 export const ENEMIES = {
   dozelamb: {
     name: 'ドーズラム', rank: 'minion', region: 1, distance: 'far',
-    hp: 640, atk: 12, def: 0, spd: 8, brkMax: 60, chain: 1, chainMax: 2,
+    hp: 960, atk: 12, def: 0, spd: 8, brkMax: 100, chain: 1, chainMax: 2,
     color: '#b9a7e8',
     phases: [{ hpBelow: 1, rotation: ['lamb_poke', 'lamb_sweep', 'lamb_poke', { art: 'lamb_quick' }] }],
   },
   hushowl: {
     name: 'ハッシュアウル', rank: 'elite', region: 1, distance: 'mid',
-    hp: 2600, atk: 14, def: 2, spd: 12, brkMax: 90, chain: 2, chainMax: 3,
+    hp: 2800, atk: 14, def: 2, spd: 12, brkMax: 160, chain: 2, chainMax: 3,
     color: '#7fb3d9',
     phases: [
       { hpBelow: 1, rotation: ['owl_dive', 'owl_wing', { art: 'owl_hush', windup: 1100 }, 'owl_dive', { art: 'owl_hush', windup: 1500 }] },
