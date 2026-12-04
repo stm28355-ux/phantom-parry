@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>Phantom Parry（ファントム・パリィ）</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231d1442'/%3E%3Cpath d='M16 4 L22 16 L16 28 L10 16 Z' fill='%236fe3ff'/%3E%3Ccircle cx='16' cy='16' r='3' fill='%23fff'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="stage">
+  <canvas id="game" width="1280" height="720"></canvas>
+
+  <section id="title" class="screen">
+    <div class="logo">
+      <h1>Phantom Parry</h1>
+      <p class="sub">ファントム・パリィ ─ 悪夢を見切る夢渡り</p>
+    </div>
+    <div class="menu" id="title-menu">
+      <button data-act="dozelamb"><b>ドーズラム</b><small>ララバイウッドの雑魚</small></button>
+      <button data-act="hushowl"><b>ハッシュアウル</b><small>ララバイウッドの強敵</small></button>
+      <button data-act="dummy"><b>トレーニング</b><small>全部の種類の攻撃を試す</small></button>
+      <button data-act="settings"><b>設定と手触り</b><small>判定の幅・速さ・ずれ・同時押し</small></button>
+    </div>
+    <div class="keys">
+      <span><kbd>A</kbd><kbd>D</kbd> 動く</span>
+      <span><kbd>W</kbd> 跳ぶ</span>
+      <span><kbd>S</kbd> 防ぐ（当たる瞬間でパリィ）</span>
+      <span><kbd>J</kbd><kbd>K</kbd><kbd>L</kbd><kbd>U</kbd><kbd>I</kbd><kbd>O</kbd> 技</span>
+      <span><kbd>Space</kbd> フィナーレ</span>
+      <span><kbd>Esc</kbd> 止める</span>
+    </div>
+    <p class="ver" id="ver"></p>
+  </section>
+
+  <section id="settings" class="screen hidden">
+    <header><h2>設定と手触り</h2><p>動かすとすぐ保存。トレーニングで試して、気に入った値を「値を写す」で送ってください。</p></header>
+    <div class="cols">
+      <div class="col">
+        <fieldset id="sec-d1"><legend>D1 判定の幅</legend>
+          <div class="seg" id="judge">
+            <button data-judge="wide">ひろい ×1.4</button><button data-judge="normal">ふつう</button><button data-judge="narrow">せまい ×0.7</button>
+          </div>
+        </fieldset>
+        <fieldset id="sec-d2"><legend>D2 速さ</legend></fieldset>
+        <fieldset id="sec-snd"><legend>音</legend>
+          <label class="check"><input type="checkbox" id="mute"> 音を切る</label>
+        </fieldset>
+      </div>
+      <div class="col">
+        <fieldset id="sec-d3"><legend>D3 ずれ</legend>
+          <div class="calib">
+            <button id="calib-start">ずれを測る（4拍のあと、8拍に合わせて J）</button>
+            <div class="beat" id="beat"></div>
+            <p id="calib-out">測ると、押すずれの平均が出ます。</p>
+            <button id="calib-use" class="hidden">押すずれに入れる</button>
+          </div>
+        </fieldset>
+        <fieldset id="sec-d4"><legend>D4 同時押し</legend>
+          <div class="caps" id="caps"></div>
+          <p id="caps-out">いくつか同時に押して、全部が光るか見てください。光らないキーは、その組み合わせを鍵盤が拾えません。</p>
+        </fieldset>
+      </div>
+    </div>
+    <footer>
+      <button id="try" class="primary">トレーニングで試す</button>
+      <button id="copy">値を写す</button>
+      <button id="reset">元に戻す</button>
+      <button id="back">もどる <small>Esc</small></button>
+      <span id="copied"></span>
+    </footer>
+  </section>
+
+  <section id="pause" class="screen overlay hidden">
+    <div class="panel">
+      <h2>止めています</h2>
+      <div class="menu">
+        <button data-act="resume"><b>つづける</b><small>J</small></button>
+        <button data-act="retry"><b>やり直す</b></button>
+        <button data-act="quit"><b>やめる</b><small>K</small></button>
+      </div>
+    </div>
+  </section>
+
+  <section id="result" class="screen overlay hidden">
+    <div class="panel">
+      <h2 id="result-title"></h2>
+      <div class="stats" id="result-stats"></div>
+      <div class="menu row">
+        <button data-act="retry"><b>もう一度</b><small>J</small></button>
+        <button data-act="quit"><b>もどる</b><small>K</small></button>
+      </div>
+    </div>
+  </section>
+</div>
+<script type="module" src="src/ui/main.js"></script>
+</body>
+</html>

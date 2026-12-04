@@ -345,6 +345,7 @@ function resolveHit(st, art, h, now) {
   const lateT = T + tn.stepLate;
   const safe = (x) => !h.lanes.includes(laneAt(p, x)) || (K.jump && airAt(p, x));
   let outcome;
+  let offset = null; // 押した時刻と届いた時刻のずれ（ms、トレーニングで見せる）
   if (safe(lateT)) {
     const pts = [];
     for (const m of p.moves) if (m.t <= lateT) pts.push(m.t);
@@ -360,9 +361,16 @@ function resolveHit(st, art, h, now) {
       }
     }
     outcome = since >= T - tn.stepEarly ? 'just' : 'step';
+    if (Number.isFinite(since)) offset = Math.round(since - T);
   } else if (K.guard && !airAt(p, T)) {
-    const parried = p.sPress.some((s) => s.valid && s.t >= T - tn.parryEarly && s.t <= T + tn.parryLate && !airAt(p, s.t));
-    outcome = parried ? 'parry' : holdingAt(p, T) ? 'guard' : 'hit';
+    const presses = p.sPress.filter((s) => s.valid && s.t >= T - tn.parryEarly && s.t <= T + tn.parryLate && !airAt(p, s.t));
+    outcome = presses.length ? 'parry' : holdingAt(p, T) ? 'guard' : 'hit';
+    if (presses.length) offset = Math.round(presses.reduce((b, s) => (Math.abs(s.t - T) < Math.abs(b - T) ? s.t : b), Infinity) - T);
+    else {
+      // 外れたときも、近くで押した S のずれを見せる
+      const near = p.sPress.filter((s) => Math.abs(s.t - T) < 400);
+      if (near.length) offset = Math.round(near.reduce((b, s) => (Math.abs(s.t - T) < Math.abs(b - T) ? s.t : b), Infinity) - T);
+    }
   } else outcome = 'hit';
 
   h.outcome = outcome;
@@ -381,7 +389,8 @@ function resolveHit(st, art, h, now) {
     p.combo = 0;
     damagePlayer(st, dmg);
   }
-  emit(st, { type: 'outcome', outcome, kind: h.kind, lanes: h.lanes, dmg, art: art.id, offset: null });
+  h.offset = offset;
+  emit(st, { type: 'outcome', outcome, kind: h.kind, lanes: h.lanes, dmg, art: art.id, offset, T });
   if (h === art.hits[art.hits.length - 1] || art.hits.every((x) => x.outcome)) {
     if (art.hits.every((x) => x.outcome)) {
       art.done = true;
