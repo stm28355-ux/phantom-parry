@@ -401,9 +401,14 @@ function resolveHit(st, art, h, now) {
     p.tp = Math.min(100, p.tp + 8);
     addCombo(st, 1);
   } else if (outcome === 'parry') {
+    // パリィ・カウンター：たまったコンボを一撃に変えて返す（コンボは 0 に戻る＝防御では続かない）
     p.tp = Math.min(100, p.tp + 4);
+    const c = Math.min(p.combo, 20);
     p.combo = 0;
-    e.brk += tn.parryBrk * (K.parryBreak || 1);
+    e.brk += tn.parryBrk * (K.parryBreak || 1) + tn.counterBrk * c;
+    const cd = dealDamage(st, tn.counterPow + tn.counterPer * c, null, false);
+    st.stats.counterDmg = (st.stats.counterDmg || 0) + cd;
+    emit(st, { type: 'counter', dmg: cd, combo: c });
   } else if (outcome === 'guard' || outcome === 'hit') {
     const mul = outcome === 'guard' ? 0.2 : 1;
     dmg = Math.max(1, Math.round((h.pow * e.def.atk * mul * 100) / (100 + p.def * 5)));

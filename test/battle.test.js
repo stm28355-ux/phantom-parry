@@ -57,7 +57,7 @@ test('ガードはコンボを 0 にし、ステップはそのまま', () => {
 
 test('ウェーブは跳ぶとよけられ、動いてもよけられない', () => {
   // rot=2 → 最初のアーツがウェーブ
-  assert.equal(outcomeWith(2, (T) => [{ t: T - 120, k: 'jump' }]).h.outcome, 'just');
+  assert.equal(outcomeWith(2, (T) => [{ t: T - 80, k: 'jump' }]).h.outcome, 'just');
   assert.equal(outcomeWith(2, (T) => [{ t: T - 100, k: 'left' }]).h.outcome, 'hit');
 });
 
@@ -82,7 +82,7 @@ test('ホーミングは届く少し前の列に決まる', () => {
   assert.equal(h.outcome, 'hit');
   const st2 = enemyTurn(5);
   const h2 = firstHit(st2);
-  advance(st2, h2.T + 200, [{ t: h2.T - 120, k: 'left' }]);
+  advance(st2, h2.T + 200, [{ t: h2.T - 80, k: 'left' }]);
   assert.equal(h2.outcome, 'just');
 });
 
@@ -167,7 +167,7 @@ test('データ：ローテーションのアーツがすべてある', () => {
 });
 
 test('よけた直後に元の列へ戻っても、届いた瞬間に外にいればよけた', () => {
-  const { h } = outcomeWith(0, (T) => [{ t: T - 150, k: 'left' }, { t: T + 30, k: 'right' }]);
+  const { h } = outcomeWith(0, (T) => [{ t: T - 80, k: 'left' }, { t: T + 30, k: 'right' }]);
   assert.equal(h.outcome, 'just');
 });
 
@@ -202,4 +202,18 @@ test('締めの技（ピアス）からはつながらない', () => {
   const st = createBattle({ enemy: 'dozelamb', player: { weapons: ['blade', 'bow'] } });
   advance(st, 1500, [{ t: 100, k: 'k2' }, { t: 100 + 540, k: 'k2' }]);
   assert.equal(st.stats.link, 0);
+});
+
+test('パリィ・カウンター：たまったコンボを一撃に変え、コンボは 0 に戻る', () => {
+  const st = enemyTurn(3);
+  st.player.combo = 20;
+  const hp0 = st.enemy.hp;
+  const h = firstHit(st);
+  advance(st, h.T + 200, [{ t: h.T, k: 'guard' }, { t: h.T + 50, k: 'guardUp' }]);
+  assert.equal(h.outcome, 'parry');
+  assert.equal(st.player.combo, 0);
+  const ev = st.events.find((e) => e.type === 'counter');
+  assert.ok(ev && ev.combo === 20 && ev.dmg > 0);
+  // トレーニングは HP が戻るので、ダメージの記録で見る
+  assert.ok(st.stats.counterDmg >= Math.round((0.5 + 0.6 * 20) * 10) || st.enemy.hp !== hp0);
 });

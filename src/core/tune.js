@@ -2,15 +2,18 @@
 // 時間はすべてミリ秒。
 
 export const DEFAULT_TUNE = Object.freeze({
-  stepEarly: 200, // ジャストステップ：届く何 ms 前から
-  stepLate: 50, //   届いた何 ms 後まで（遅れて動いても間に合う分）
-  parryEarly: 60, // パリィ：届く何 ms 前から
-  parryLate: 60, //  届いた何 ms 後まで
+  stepEarly: 100, // ジャストステップ：届く何 ms 前から（②で人が決めた）
+  stepLate: 40, //   届いた何 ms 後まで（遅れて動いても間に合う分）
+  parryEarly: 40, // パリィ：届く何 ms 前から
+  parryLate: 40, //  届いた何 ms 後まで
   parryLock: 250, // S を押してから何 ms は、次の押しをパリィにしない（連打よけ）
   linkHalf: 100, // リンク：つなぎ目の前後何 ms
   jumpMs: 500, // 跳んでいる長さ
   homeLock: 300, // ホーミングの列が決まるのは届く何 ms 前
   parryBrk: 30, // パリィ1回でたまるブレイク（スラムは2倍）
+  counterPow: 0.5, // パリィ・カウンターの威力：0.5＋0.6×コンボ（コンボ 20 で 12.5、技の1番ぶん）
+  counterPer: 0.6,
+  counterBrk: 2, // カウンターのブレイク：コンボ1つにつき
   cutLock: 400, // ギャップの外で技のキーを押したら、何 ms カットインを出せない
   travel: Object.freeze({ far: 1200, mid: 900, near: 600 }), // 届くまでの時間
 });

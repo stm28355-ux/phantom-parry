@@ -164,6 +164,12 @@ export const sfx = {
   lose() {
     [392, 330, 262, 196].forEach((f, i) => tone({ f, type: 'sine', dur: 0.4, vol: 0.1, at: audioNow() + i * 0.16 }));
   },
+  // パリィ・カウンター：コンボが多いほど重く
+  counter(combo = 0) {
+    const big = Math.min(1, combo / 20);
+    noise({ dur: 0.2 + 0.3 * big, vol: 0.25 + 0.2 * big, f: 2500, f2: 300, q: 1 });
+    [784, 1046, 1568].slice(0, 1 + Math.round(big * 2)).forEach((f, i) => tone({ f, type: 'square', dur: 0.18, vol: 0.06, at: audioNow() + 0.04 + i * 0.05 }));
+  },
   // ギャップが開いた（カットインできる）
   gap(at) {
     tone({ at, f: 1318, type: 'triangle', dur: 0.09, vol: 0.08 });

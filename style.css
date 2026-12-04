@@ -52,6 +52,7 @@ legend { padding: 0 8px; font-weight: 800; color: #ffe9a8; }
 .calib button { padding: 10px; border-radius: 10px; border: 2px solid rgba(200,180,255,0.35); background: rgba(255,255,255,0.06); }
 .calib p { grid-column: 1 / -1; margin: 2px 0; font-size: 14px; }
 .calib-btns { display: flex; flex-direction: column; gap: 6px; }
+.note { font-size: 13px; color: #cfc4ff; margin: 6px 0 2px; line-height: 1.6; }
 .pause-keys { margin: 18px 0 0; font-size: 14px; line-height: 2; color: #d9d0ff; }
 .beat { width: 56px; height: 56px; border-radius: 50%; border: 3px solid rgba(200,180,255,0.4); }
 .beat.on { background: #ffd166; border-color: #fff; box-shadow: 0 0 20px #ffd166; }

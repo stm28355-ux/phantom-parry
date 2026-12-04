@@ -1009,7 +1009,8 @@ export function drawPlayer(g, st, t, V, guarding) {
   g.restore();
 }
 
-// リンクの輪：縮んで、内側の輪に重なる瞬間がつなぎ目
+// リンクの輪：技が当たる敵の上で縮み、内側の輪に重なる瞬間がつなぎ目（目を敵の1か所に置けるように）
+// 内側の輪には、派生になるキーの文字を出す
 export function drawLinkRing(g, st, t, V) {
   const tr = st.turn;
   if (tr?.kind !== 'player' || !tr.cur || tr.cur.finale) return;
@@ -1019,24 +1020,37 @@ export function drawLinkRing(g, st, t, V) {
   const center = c.s + N.link;
   const half = st.tune.linkHalf;
   if (t > center + half) return;
-  const lift = jumpLift(st, t);
-  const x = V.px;
-  const y = FY - 150 - lift;
+  const x = 640;
+  const y = HZ - 70;
+  const R0 = 46;
   const k = Math.max(0, (center - t) / N.link);
-  const r = 24 + 92 * k;
+  const r = R0 + 120 * k;
   const inWin = Math.abs(t - center) <= half;
   g.save();
-  g.strokeStyle = 'rgba(255,233,168,0.55)';
+  g.strokeStyle = 'rgba(255,233,168,0.6)';
   g.lineWidth = 3;
   g.beginPath();
-  g.arc(x, y, 24, 0, Math.PI * 2);
+  g.arc(x, y, R0, 0, Math.PI * 2);
   g.stroke();
   if (inWin) {
     glow(g, '#ffe9a8', 22);
-    g.fillStyle = 'rgba(255,233,168,0.25)';
+    g.fillStyle = 'rgba(255,233,168,0.22)';
     g.beginPath();
-    g.arc(x, y, 24, 0, Math.PI * 2);
+    g.arc(x, y, R0, 0, Math.PI * 2);
     g.fill();
+  }
+  // 派生のキー（金）
+  const keys = Object.keys(N.branch || {}).map((b) => ['J', 'K', 'L', 'U', 'I', 'O'][st.player.weapons.indexOf(c.weapon) * 3 + Number(b)]);
+  if (keys.length) {
+    noGlow(g);
+    g.font = font(18, 800);
+    g.textAlign = 'center';
+    g.fillStyle = '#ffe9a8';
+    g.strokeStyle = 'rgba(10,6,26,0.9)';
+    g.lineWidth = 4;
+    g.strokeText(keys.join('・'), x, y + R0 + 22);
+    g.fillText(keys.join('・'), x, y + R0 + 22);
+    g.textAlign = 'left';
   }
   g.strokeStyle = inWin ? '#ffe9a8' : 'rgba(255,255,255,0.8)';
   g.lineWidth = inWin ? 5 : 3;
@@ -1390,12 +1404,30 @@ export function drawTraining(g, st, t, V) {
     g.fill();
   });
   g.globalAlpha = 1;
+  // パリィのずれの平均（E で押すずれに入れる）
+  const pr = V.offsets.filter((o) => o.kind === 'parry').slice(-6);
+  if (pr.length >= 3) {
+    const m = pr.reduce((a, o) => a + o.off, 0) / pr.length;
+    const mx = cx + Math.max(-240, Math.min(240, m * sc));
+    g.fillStyle = '#ffffff';
+    g.beginPath();
+    g.moveTo(mx, cy + 10);
+    g.lineTo(mx - 6, cy + 18);
+    g.lineTo(mx + 6, cy + 18);
+    g.closePath();
+    g.fill();
+    g.font = font(12);
+    g.fillStyle = '#ffe9a8';
+    g.textAlign = 'right';
+    g.fillText(`パリィの平均 ${m > 0 ? '+' : ''}${Math.round(m)} ms　E で押すずれに入れる`, cx + 244, cy + 15);
+    g.textAlign = 'left';
+  }
   const last = V.offsets[V.offsets.length - 1];
   if (last) {
     g.fillStyle = '#fff';
     g.font = font(13);
-    g.textAlign = 'center';
-    g.fillText(`${last.off > 0 ? '+' : ''}${last.off} ms`, cx, cy + 15);
+    g.textAlign = 'left';
+    g.fillText(`${last.off > 0 ? '+' : ''}${last.off} ms`, cx - 244, cy + 15);
     g.textAlign = 'left';
   }
 }

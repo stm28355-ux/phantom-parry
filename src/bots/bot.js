@@ -7,7 +7,7 @@ import { WEAPONS, rangeMul } from '../data/weapons.js';
 
 export const PROFILES = {
   // うまい人：ずれ ±20ms、アーツを知っている、パリィを狙う、カットインを使う
-  pro: { sigma: 20, knows: true, react: 0, parrySlam: true, parryOther: 0.35, cut: true, lead: 90, finale: true },
+  pro: { sigma: 20, knows: true, react: 0, parrySlam: true, parryOther: 0, cashOut: 20, cut: true, lead: 90, finale: true },
   // ふつうの人：ずれ ±45ms、知っている、スラムだけパリィを狙う
   normal: { sigma: 45, knows: true, react: 0, parrySlam: true, parryOther: 0, cut: true, lead: 100, finale: true },
   // 初めての人：ずれ ±60ms、知らない（放たれてから反応 280ms）、ガードで受ける
@@ -75,7 +75,7 @@ export function makeBot(profile, seed = 1) {
       return;
     }
     if (!inDanger) return;
-    if (K.guard && rng() < P.parryOther) {
+    if (K.guard && (P.cashOut != null ? st.player.combo >= P.cashOut : rng() < P.parryOther)) {
       const t = Math.max(earliest, h.T + noise());
       push(t, 'guard');
       push(t + 100, 'guardUp');

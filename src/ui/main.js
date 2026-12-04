@@ -281,6 +281,14 @@ function handleEvents(bt) {
         V.lastW = ev.w;
         pop(`${ev.name} ${ev.dmg}`, 640, ENEMY_Y, '#ffd166', 26);
         break;
+      case 'counter':
+        // パリィ・カウンター：たまったコンボを一撃に
+        V.enemyFlash = ev.t;
+        sfx.counter(ev.combo);
+        pop(ev.combo >= 5 ? `カウンター ${ev.dmg}` : String(ev.dmg), 640, ENEMY_Y - 20, ev.combo >= 10 ? '#7fe8ff' : '#dff8ff', 22 + Math.min(20, ev.combo), 1000);
+        V.slashes.push({ t0: ev.t, ang: -0.6, color: '#7fe8ff' });
+        if (ev.combo >= 10) shake(ev.t, 6 + ev.combo / 3, 260);
+        break;
       case 'cutMiss':
         pop('ギャップの外', 1100, 490, '#a9b4c8', 15, 500);
         break;
@@ -419,6 +427,18 @@ addEventListener('keydown', (e) => {
       pause();
       return;
     }
+    if (e.code === 'KeyE' && B.training && !e.repeat) {
+      // パリィのずれの平均を、押すずれに入れる
+      const pr = B.V.offsets.filter((o) => o.kind === 'parry').slice(-6);
+      if (pr.length >= 3) {
+        const mean = pr.reduce((a, o) => a + o.off, 0) / pr.length;
+        S.inputOffset = Math.max(-150, Math.min(150, S.inputOffset + Math.round(mean / 5) * 5));
+        saveSettings(S);
+        B.V.offsets = [];
+        pop(`押すずれ ${S.inputOffset > 0 ? '+' : ''}${S.inputOffset} ms`, 640, 470, '#ffe9a8', 20, 1100, battleTime(performance.now()));
+      } else pop('パリィを3回以上してから', 640, 470, '#a9b4c8', 18, 900, battleTime(performance.now()));
+      return;
+    }
     if (e.code === 'KeyQ' && B.training && !e.repeat) {
       B.skip = !B.skip;
       pop(B.skip ? '自分の番を飛ばす' : '自分の番を遊ぶ', 640, 470, '#ffe9a8', 20, 900, battleTime(performance.now()));
@@ -440,7 +460,6 @@ addEventListener('keydown', (e) => {
   if (screen === 'settings') {
     capsKey(e, true);
     if (e.code === 'Escape') show('title');
-    if (calib.on && (e.code === 'KeyJ' || e.code === 'Space')) calibPress(e.timeStamp);
     if (['Space', 'ArrowUp', 'ArrowDown'].includes(e.code) && e.target.tagName !== 'INPUT') e.preventDefault();
     return;
   }
@@ -555,7 +574,7 @@ for (const d of SLIDERS) {
   d.inp = inp;
   d.out = out;
   const sec = $(d.sec);
-  if (d.before && sec.querySelector('.calib, .check')) sec.insertBefore(row, sec.querySelector('.calib, .check'));
+  if (d.before && sec.querySelector('.calib, .check, .note')) sec.insertBefore(row, sec.querySelector('.calib, .check, .note'));
   else sec.appendChild(row);
 }
 function syncSettings() {
@@ -601,63 +620,6 @@ $('copy').addEventListener('click', async () => {
   } catch {
     $('copied').textContent = text;
   }
-});
-
-// D3 ずれを測る：目で測る（光だけ）→ 押すずれ、耳で測る（音だけ）→ 音のずれ（目とのちがい）
-const calib = { on: false, mode: 'eye', beats: [], presses: [] };
-function calibStart(mode) {
-  initAudio();
-  const n0 = performance.now() + 700;
-  const a0 = audioNow() + 0.7 - S.audioOffset / 1000;
-  Object.assign(calib, { on: true, mode, beats: [], presses: [] });
-  $('calib-use').classList.add('hidden');
-  $('calib-out').textContent = `4回の${mode === 'eye' ? '光' : '音'}のあと、8回に合わせて J を押す…`;
-  for (let i = 0; i < 12; i++) {
-    calib.beats.push({ t: n0 + i * 600, test: i >= 4 });
-    if (mode === 'ear') sfx.beat(a0 + i * 0.6, i % 4 === 0);
-    else
-      setTimeout(() => {
-        const el = $('beat');
-        el.classList.toggle('pre', i < 4);
-        el.classList.add('on');
-        setTimeout(() => el.classList.remove('on'), 110);
-      }, n0 + i * 600 - performance.now());
-  }
-  setTimeout(calibDone, n0 + 12 * 600 - performance.now());
-  document.activeElement?.blur();
-}
-$('calib-eye').addEventListener('click', () => calibStart('eye'));
-$('calib-ear').addEventListener('click', () => calibStart('ear'));
-function calibPress(ts) {
-  calib.presses.push(ts);
-}
-function calibDone() {
-  calib.on = false;
-  const offs = [];
-  for (const p of calib.presses) {
-    const b = calib.beats.filter((x) => x.test).reduce((best, x) => (Math.abs(x.t - p) < Math.abs(best.t - p) ? x : best), { t: Infinity });
-    if (Math.abs(b.t - p) <= 250) offs.push(p - b.t);
-  }
-  if (offs.length < 4) {
-    $('calib-out').textContent = `合う押しが少なすぎました（${offs.length}回）。もう一度どうぞ。`;
-    return;
-  }
-  const mean = offs.reduce((a, b) => a + b, 0) / offs.length;
-  const sd = Math.sqrt(offs.reduce((a, b) => a + (b - mean) ** 2, 0) / offs.length);
-  const r5 = (v) => Math.max(-120, Math.min(120, Math.round(v / 5) * 5));
-  // 目：押すずれ＝平均。耳：音のずれ＝耳の平均 − 押すずれ（音が遅れて聞こえる分だけ早めに鳴らす）
-  calib.value = calib.mode === 'eye' ? r5(mean) : r5(mean - S.inputOffset);
-  const name = calib.mode === 'eye' ? '押すずれ' : '音のずれ';
-  $('calib-out').textContent = `平均 ${mean > 0 ? '+' : ''}${Math.round(mean)} ms、ばらつき ${Math.round(sd)} ms、${offs.length}回 → ${name} ${calib.value > 0 ? '+' : ''}${calib.value} ms`;
-  $('calib-use').textContent = `${name}に入れる`;
-  $('calib-use').classList.remove('hidden');
-}
-$('calib-use').addEventListener('click', () => {
-  if (calib.mode === 'eye') S.inputOffset = calib.value;
-  else S.audioOffset = calib.value;
-  saveSettings(S);
-  syncSettings();
-  $('calib-use').classList.add('hidden');
 });
 
 // D4 同時押し
