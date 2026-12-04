@@ -1,0 +1,607 @@
+// 戦いの心臓部。同じ入力（時刻つき）なら同じ結果になる。画面・ボット・テストが同じ計算を使う。
+//
+// 使い方：
+//   const st = createBattle({ enemy: 'dozelamb' });
+//   advance(st, 今の時刻ms, [{ t: 押した時刻ms, k: 'left' }, ...]);
+// 入力 k：left・right・jump・guard（S を押した）・guardUp（S を離した）・k0〜k5（J K L U I O）・finale
+// 画面は st.turn（予定と当たり）・st.player・st.enemy・st.events（音と演出の合図）を読む。
+
+import { KIND, ARTS, ENEMIES } from '../data/enemies.js';
+import { WEAPONS, FINALE, rangeMul } from '../data/weapons.js';
+import { makeTune } from './tune.js';
+
+const RANK_READ = { minion: 0, elite: 1, boss: 2 };
+const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+
+export function createBattle(opts = {}) {
+  const def = typeof opts.enemy === 'string' || !opts.enemy ? ENEMIES[opts.enemy || 'dozelamb'] : opts.enemy;
+  const pl = opts.player || {};
+  const tune = makeTune(opts.tune || {});
+  const st = {
+    t: 0,
+    tune,
+    seq: 0,
+    queue: [],
+    events: [],
+    log: opts.log !== false,
+    seen: new Set(opts.seen || []),
+    training: opts.training ?? !!def.training,
+    result: null,
+    turn: null,
+    stats: { just: 0, step: 0, parry: 0, guard: 0, hit: 0, cut: 0, link: 0, linkMiss: 0, dmgTaken: 0, dmgDealt: 0, turns: 0, maxCombo: 0, breaks: 0 },
+    player: {
+      maxHp: pl.hp ?? 120,
+      hp: pl.hp ?? 120,
+      atk: pl.atk ?? 10,
+      def: pl.def ?? 4,
+      spd: pl.spd ?? 10,
+      read: pl.read ?? 2,
+      weapons: pl.weapons ?? ['bow', 'blade'],
+      tierMul: pl.tierMul ?? {},
+      tp: pl.tp ?? 0,
+      combo: 0,
+      lane0: 1,
+      moves: [],
+      jumps: [],
+      sPress: [],
+      guards: [],
+      guardFrom: null,
+      lastS: -1e9,
+    },
+    enemy: {
+      def,
+      hp: def.hp,
+      maxHp: def.hp,
+      brk: 0,
+      brkMax: def.brkMax,
+      broken: false,
+      phase: 0,
+      rot: 0,
+      distance: def.distance,
+    },
+  };
+  if (opts.start === 'enemy') {
+    st.enemy.phase = opts.phase ?? 0;
+    st.enemy.rot = opts.rot ?? 0;
+    startEnemyTurn(st, 0, true);
+  } else {
+    startPlayerTurn(st, 0);
+  }
+  return st;
+}
+
+// ── 時間を進める ──
+export function advance(st, until, inputs = []) {
+  const ins = inputs.length > 1 ? inputs.slice().sort((a, b) => a.t - b.t) : inputs;
+  let i = 0;
+  while (!st.result) {
+    const q = st.queue[0];
+    const tq = q ? q.t : Infinity;
+    const ti = i < ins.length ? ins[i].t : Infinity;
+    if (Math.min(tq, ti) > until) break;
+    if (ti <= tq) {
+      applyInput(st, ins[i]);
+      if (ins[i].t > st.t) st.t = ins[i].t;
+      i++;
+    } else {
+      st.queue.shift();
+      if (q.t > st.t) st.t = q.t;
+      runEvent(st, q);
+    }
+  }
+  if (!st.result && until > st.t) st.t = until;
+  return st;
+}
+
+function schedule(st, t, kind, d = {}) {
+  const ev = { t, kind, d, id: ++st.seq };
+  const q = st.queue;
+  let k = q.length;
+  while (k > 0 && (q[k - 1].t > t)) k--;
+  q.splice(k, 0, ev);
+  return ev;
+}
+
+function emit(st, ev) {
+  if (!st.log) return;
+  st.events.push({ t: st.t, ...ev });
+  if (st.events.length > 400) st.events.splice(0, st.events.length - 400);
+}
+
+// ── 自分の位置（履歴から） ──
+export function laneAt(p, x) {
+  let l = p.lane0;
+  for (const m of p.moves) {
+    if (m.t <= x) l = m.lane;
+    else break;
+  }
+  return l;
+}
+export function airAt(p, x) {
+  for (const j of p.jumps) if (j.start <= x && x < j.end) return true;
+  return false;
+}
+function holdingAt(p, x) {
+  if (p.guardFrom != null && p.guardFrom <= x) return true;
+  for (const g of p.guards) if (g.from <= x && x < g.to) return true;
+  return false;
+}
+function releaseGuard(p, t) {
+  if (p.guardFrom != null) {
+    p.guards.push({ from: p.guardFrom, to: t });
+    p.guardFrom = null;
+  }
+}
+function pushSorted(arr, item) {
+  arr.push(item);
+  for (let k = arr.length - 1; k > 0 && arr[k - 1].t > arr[k].t; k--) [arr[k - 1], arr[k]] = [arr[k], arr[k - 1]];
+}
+
+// 古い履歴を捨てる（敵の番の始めに）
+function prune(st, t) {
+  const p = st.player;
+  const cut = t - 4000;
+  p.lane0 = laneAt(p, cut);
+  p.moves = p.moves.filter((m) => m.t > cut);
+  p.jumps = p.jumps.filter((j) => j.end > cut);
+  p.sPress = p.sPress.filter((s) => s.t > cut);
+  p.guards = p.guards.filter((g) => g.to > cut);
+}
+
+// ── 入力 ──
+function applyInput(st, inp) {
+  const p = st.player;
+  const t = inp.t;
+  switch (inp.k) {
+    case 'left':
+    case 'right': {
+      if (airAt(p, t)) return;
+      const cur = laneAt(p, t);
+      const nl = clamp(cur + (inp.k === 'left' ? -1 : 1), 0, 2);
+      if (nl === cur) return;
+      pushSorted(p.moves, { t, lane: nl });
+      releaseGuard(p, t);
+      emit(st, { type: 'move', lane: nl });
+      return;
+    }
+    case 'jump': {
+      if (airAt(p, t)) return;
+      p.jumps.push({ start: t, end: t + st.tune.jumpMs });
+      releaseGuard(p, t);
+      emit(st, { type: 'jump' });
+      return;
+    }
+    case 'guard': {
+      if (airAt(p, t)) return;
+      const valid = t - p.lastS > st.tune.parryLock;
+      p.lastS = t;
+      p.sPress.push({ t, valid });
+      if (p.guardFrom == null) p.guardFrom = t;
+      emit(st, { type: 'guard' });
+      return;
+    }
+    case 'guardUp':
+      releaseGuard(p, t);
+      return;
+    case 'finale':
+      finale(st, t);
+      return;
+    default: {
+      const m = /^k([0-5])$/.exec(inp.k);
+      if (!m) return;
+      const idx = Number(m[1]);
+      if (st.turn?.kind === 'player') techKey(st, idx, t);
+      else if (st.turn?.kind === 'enemy') cutIn(st, idx, t);
+    }
+  }
+}
+
+// ── 予定された出来事 ──
+function runEvent(st, ev) {
+  const d = ev.d;
+  switch (ev.kind) {
+    case 'release':
+      emit(st, { type: 'release', art: d.art.id, kind: d.art.kind });
+      return;
+    case 'launch': {
+      const h = d.hit;
+      const p = st.player;
+      if (h.spec === 'aim') h.lanes = [laneAt(p, ev.t)];
+      else if (h.spec === 'aim2') {
+        const l = laneAt(p, ev.t);
+        h.lanes = l === 0 ? [0, 1] : l === 2 ? [1, 2] : h.side === 'R' ? [1, 2] : [0, 1];
+      } else if (h.spec === 'home') schedule(st, h.T - st.tune.homeLock, 'lock', { hit: h });
+      emit(st, { type: 'launch', kind: h.kind, lanes: h.lanes });
+      return;
+    }
+    case 'lock':
+      d.hit.lanes = [laneAt(st.player, ev.t)];
+      emit(st, { type: 'lock', lanes: d.hit.lanes });
+      return;
+    case 'resolve':
+      resolveHit(st, d.art, d.hit, ev.t);
+      return;
+    case 'enemyEnd':
+      startPlayerTurn(st, ev.t);
+      return;
+    case 'playerStart':
+      startPlayerTurn(st, ev.t);
+      return;
+    case 'techStart':
+      startTech(st, ev.t, d.w, d.node, d.chain, d.sw);
+      return;
+    case 'techHit':
+      techHit(st, ev.t, d);
+      return;
+    case 'techEnd':
+      techEnd(st, ev.t, d);
+      return;
+    case 'playerEnd':
+      playerEnd(st, ev.t);
+      return;
+  }
+}
+
+// ── 敵の番 ──
+function normEntry(e) {
+  return typeof e === 'string' ? { art: e } : e;
+}
+
+export function phaseFor(e) {
+  const ratio = e.hp / e.maxHp;
+  let ph = e.phase;
+  e.def.phases.forEach((P, i) => {
+    if (ratio <= P.hpBelow && i > ph) ph = i;
+  });
+  return ph;
+}
+
+export function chainLength(st) {
+  const d = st.enemy.def;
+  const diff = Math.floor((d.spd - st.player.spd) / 6);
+  return clamp(d.chain + diff, 1, d.chainMax);
+}
+
+// 敵の番の予定を作る。commit=false なら次の番の見込み（帯の札に使う）
+export function planChain(st, t0, commit) {
+  const e = st.enemy;
+  const ph = phaseFor(e);
+  let rot = ph !== e.phase ? 0 : e.rot;
+  const P = e.def.phases[ph];
+  const n = chainLength(st);
+  const travel = st.tune.travel[e.distance];
+  let cursor = t0 + 600;
+  const arts = [];
+  for (let i = 0; i < n; i++) {
+    const entry = normEntry(P.rotation[rot % P.rotation.length]);
+    rot++;
+    const A = ARTS[entry.art];
+    const windup = entry.windup ?? A.windup;
+    const release = cursor + windup;
+    const hits = A.hits.map((h, j) => ({
+      j,
+      kind: A.kind,
+      spec: h.lanes,
+      side: h.side,
+      pow: h.pow ?? 1,
+      launch: release + h.at,
+      T: release + h.at + travel,
+      lanes: Array.isArray(h.lanes) ? h.lanes.slice() : h.lanes === 'all' ? [0, 1, 2] : null,
+      outcome: null,
+    }));
+    const last = Math.max(...hits.map((h) => h.T));
+    const gap = entry.gap ?? A.gap ?? 0;
+    arts.push({
+      i,
+      id: entry.art,
+      name: A.name,
+      kind: A.kind,
+      start: cursor,
+      windup,
+      release,
+      hits,
+      last,
+      gapFrom: gap ? last + 60 : null,
+      gapTo: gap ? last + gap : null,
+      cut: false,
+      done: false,
+    });
+    cursor = last + (gap || A.after || 300);
+  }
+  if (commit) {
+    if (ph !== e.phase) {
+      e.phase = ph;
+      emit(st, { type: 'phase', phase: ph });
+    }
+    e.rot = rot;
+  }
+  return { arts, end: cursor + 200 };
+}
+
+function startEnemyTurn(st, t0, first = false) {
+  prune(st, t0);
+  const plan = planChain(st, t0, true);
+  st.turn = { kind: 'enemy', start: t0, arts: plan.arts, end: plan.end };
+  st.stats.turns++;
+  const late = Math.max(st.tune.stepLate, st.tune.parryLate);
+  for (const a of plan.arts) {
+    schedule(st, a.release, 'release', { art: a });
+    for (const h of a.hits) {
+      schedule(st, h.launch, 'launch', { art: a, hit: h });
+      schedule(st, h.T + late, 'resolve', { art: a, hit: h });
+    }
+  }
+  schedule(st, plan.end, 'enemyEnd');
+  if (!first) emit(st, { type: 'turn', who: 'enemy' });
+}
+
+function resolveHit(st, art, h, now) {
+  const p = st.player;
+  const e = st.enemy;
+  const tn = st.tune;
+  const T = h.T;
+  const K = KIND[h.kind];
+  if (!h.lanes) h.lanes = [laneAt(p, T - tn.homeLock)];
+  const lateT = T + tn.stepLate;
+  const safe = (x) => !h.lanes.includes(laneAt(p, x)) || (K.jump && airAt(p, x));
+  let outcome;
+  if (safe(lateT)) {
+    const pts = [];
+    for (const m of p.moves) if (m.t <= lateT) pts.push(m.t);
+    for (const j of p.jumps) {
+      if (j.start <= lateT) pts.push(j.start);
+    }
+    pts.sort((a, b) => b - a);
+    let since = -Infinity;
+    for (const c of pts) {
+      if (!safe(c - 0.5)) {
+        since = c;
+        break;
+      }
+    }
+    outcome = since >= T - tn.stepEarly ? 'just' : 'step';
+  } else if (K.guard && !airAt(p, T)) {
+    const parried = p.sPress.some((s) => s.valid && s.t >= T - tn.parryEarly && s.t <= T + tn.parryLate && !airAt(p, s.t));
+    outcome = parried ? 'parry' : holdingAt(p, T) ? 'guard' : 'hit';
+  } else outcome = 'hit';
+
+  h.outcome = outcome;
+  st.stats[outcome]++;
+  let dmg = 0;
+  if (outcome === 'just') {
+    p.tp = Math.min(100, p.tp + 8);
+    addCombo(st, 1);
+  } else if (outcome === 'parry') {
+    p.tp = Math.min(100, p.tp + 4);
+    p.combo = 0;
+    e.brk += tn.parryBrk * (K.parryBreak || 1);
+  } else if (outcome === 'guard' || outcome === 'hit') {
+    const mul = outcome === 'guard' ? 0.2 : 1;
+    dmg = Math.max(1, Math.round((h.pow * e.def.atk * mul * 100) / (100 + p.def * 5)));
+    p.combo = 0;
+    damagePlayer(st, dmg);
+  }
+  emit(st, { type: 'outcome', outcome, kind: h.kind, lanes: h.lanes, dmg, art: art.id, offset: null });
+  if (h === art.hits[art.hits.length - 1] || art.hits.every((x) => x.outcome)) {
+    if (art.hits.every((x) => x.outcome)) {
+      art.done = true;
+      st.seen.add(art.id);
+    }
+  }
+  if (!st.result) checkBreak(st, now);
+}
+
+function damagePlayer(st, dmg) {
+  const p = st.player;
+  p.hp -= dmg;
+  st.stats.dmgTaken += dmg;
+  if (p.hp <= 0) {
+    if (st.training) p.hp = 1;
+    else {
+      p.hp = 0;
+      finish(st, 'lose');
+    }
+  }
+}
+
+function checkBreak(st, t) {
+  const e = st.enemy;
+  if (e.brk < e.brkMax) return;
+  e.brk = 0;
+  st.stats.breaks++;
+  if (st.turn?.kind === 'enemy') {
+    // 敵の番の残りが止まる
+    st.queue = st.queue.filter((q) => !['release', 'launch', 'lock', 'resolve', 'enemyEnd'].includes(q.kind));
+    st.turn = { kind: 'stagger', start: t, until: t + 800, arts: st.turn.arts.filter((a) => a.done) };
+    e.broken = true;
+    schedule(st, t + 800, 'playerStart');
+    emit(st, { type: 'break' });
+  } else if (st.turn?.kind === 'player') {
+    e.broken = true;
+    st.turn.actions++;
+    emit(st, { type: 'break' });
+  }
+}
+
+function cutIn(st, idx, t) {
+  const p = st.player;
+  const a = st.turn.arts.find((x) => x.gapFrom != null && t >= x.gapFrom && t <= x.gapTo);
+  if (!a || a.cut) {
+    emit(st, { type: 'cutMiss' });
+    return;
+  }
+  const w = p.weapons[idx < 3 ? 0 : 1];
+  const C = WEAPONS[w].cut[idx % 3];
+  if (p.tp < C.tp) {
+    emit(st, { type: 'cutNoTp', need: C.tp });
+    return;
+  }
+  a.cut = true;
+  p.tp -= C.tp;
+  st.stats.cut++;
+  addCombo(st, 1);
+  const dmg = dealDamage(st, C.pow, w, false);
+  st.enemy.brk += C.brk;
+  emit(st, { type: 'cut', name: C.name, dmg, w });
+  if (!st.result) checkBreak(st, t);
+}
+
+// ── 自分の番 ──
+export function actionsFor(spd) {
+  return clamp(2 + Math.floor((spd - 10) / 10), 2, 4);
+}
+
+function startPlayerTurn(st, t) {
+  const e = st.enemy;
+  st.turn = { kind: 'player', start: t, actions: actionsFor(st.player.spd) + (e.broken ? 1 : 0), cur: null, finale: false, busyUntil: t, ending: false };
+  emit(st, { type: 'turn', who: 'player', broken: e.broken });
+}
+
+function techKey(st, idx, t) {
+  const p = st.player;
+  const tr = st.turn;
+  const tn = st.tune;
+  const w = p.weapons[idx < 3 ? 0 : 1];
+  const W = WEAPONS[w];
+  const k = idx % 3;
+  if (tr.cur) {
+    const c = tr.cur;
+    const N = c.node;
+    if (!c.finale && N.link != null && !c.linked && !c.failed && c.chain < WEAPONS[c.weapon].maxChain) {
+      const center = c.s + N.link;
+      if (t >= center - tn.linkHalf && t <= center + tn.linkHalf) {
+        c.linked = true;
+        const sw = w !== c.weapon;
+        const nodeId = !sw && N.branch && N.branch[k] ? N.branch[k] : W.base[k];
+        addCombo(st, 1);
+        p.tp = Math.min(100, p.tp + 3 + (W.tpBonus || 0));
+        st.stats.link++;
+        schedule(st, Math.max(t, center), 'techStart', { w, node: nodeId, chain: c.chain + 1, sw });
+        emit(st, { type: 'link', off: Math.round(t - center), sw });
+        return;
+      }
+      if (t < center - tn.linkHalf) {
+        c.failed = true;
+        st.stats.linkMiss++;
+        emit(st, { type: 'linkMiss', off: Math.round(t - center) });
+      }
+    }
+    return;
+  }
+  if (t < tr.busyUntil || tr.actions <= 0 || tr.ending) return;
+  tr.actions--;
+  startTech(st, t, w, W.base[k], 1, false);
+}
+
+function startTech(st, t, w, nodeId, chain, sw) {
+  const tr = st.turn;
+  if (tr?.kind !== 'player') return;
+  const N = WEAPONS[w].techs[nodeId];
+  const tok = ++st.seq;
+  tr.cur = { weapon: w, nodeId, node: N, s: t, chain, sw, linked: false, failed: false, tok };
+  N.hitAt.forEach((h, i) => schedule(st, t + h, 'techHit', { tok, w, pow: N.pow[i], brk: i === 0 ? N.brk : 0, sw }));
+  schedule(st, t + N.dur, 'techEnd', { tok });
+  emit(st, { type: 'tech', w, node: nodeId, name: N.name, chain, sw });
+}
+
+function techHit(st, t, d) {
+  if (st.turn?.kind !== 'player') return;
+  const dmg = dealDamage(st, d.pow, d.w, d.sw);
+  st.enemy.brk += d.brk;
+  emit(st, { type: 'techHit', dmg, w: d.w });
+  if (!st.result) checkBreak(st, t);
+}
+
+function techEnd(st, t, d) {
+  const tr = st.turn;
+  if (tr?.kind !== 'player' || !tr.cur || tr.cur.tok !== d.tok) return;
+  if (tr.cur.linked) return;
+  tr.cur = null;
+  tr.busyUntil = t;
+  if (tr.actions <= 0 && !tr.ending) {
+    tr.ending = true;
+    const ready = st.player.tp >= 100 && !tr.finale;
+    schedule(st, t + (ready ? 1500 : 450), 'playerEnd');
+  }
+}
+
+function finale(st, t) {
+  const tr = st.turn;
+  const p = st.player;
+  if (tr?.kind !== 'player' || tr.cur || tr.finale || p.tp < 100 || t < tr.busyUntil) return;
+  tr.finale = true;
+  p.tp = 0;
+  const tok = ++st.seq;
+  tr.cur = { finale: true, node: FINALE, s: t, tok, linked: false };
+  FINALE.hitAt.forEach((h, i) => schedule(st, t + h, 'techHit', { tok, w: null, pow: FINALE.pow[i], brk: FINALE.brk, sw: false }));
+  schedule(st, t + FINALE.dur, 'techEnd', { tok });
+  emit(st, { type: 'finale' });
+}
+
+function playerEnd(st, t) {
+  const tr = st.turn;
+  if (tr?.kind !== 'player') return;
+  if (tr.cur) {
+    // フィナーレの途中なら、終わってから
+    schedule(st, tr.cur.s + tr.cur.node.dur + 450, 'playerEnd');
+    return;
+  }
+  st.enemy.broken = false;
+  startEnemyTurn(st, t);
+}
+
+// ── ダメージ・コンボ・終わり ──
+function addCombo(st, n) {
+  const p = st.player;
+  p.combo += n;
+  if (p.combo > st.stats.maxCombo) st.stats.maxCombo = p.combo;
+}
+
+export function comboMul(combo) {
+  return 1 + 0.05 * Math.min(combo, 20);
+}
+
+function dealDamage(st, pow, w, sw) {
+  const p = st.player;
+  const e = st.enemy;
+  const range = w ? rangeMul(WEAPONS[w].range, e.distance) : 1;
+  const tier = w ? p.tierMul[w] ?? 1 : 1;
+  const raw = pow * p.atk * tier * comboMul(p.combo) * range * (e.broken ? 1.5 : 1) * (sw ? 1.1 : 1);
+  const dmg = Math.max(1, Math.round((raw * 100) / (100 + e.def.def * 5)));
+  e.hp -= dmg;
+  st.stats.dmgDealt += dmg;
+  if (e.hp <= 0) {
+    if (st.training) e.hp = e.maxHp;
+    else {
+      e.hp = 0;
+      finish(st, 'win');
+    }
+  }
+  return dmg;
+}
+
+function finish(st, result) {
+  st.result = result;
+  st.queue = [];
+  emit(st, { type: result });
+}
+
+// ── 帯（オーメン）：これから来るアーツの札 ──
+export function readCount(st) {
+  return Math.max(1, st.player.read - (RANK_READ[st.enemy.def.rank] ?? 0));
+}
+
+export function omen(st) {
+  let arts;
+  if (st.turn?.kind === 'enemy') arts = st.turn.arts.filter((a) => !a.done);
+  else arts = planChain(st, 0, false).arts;
+  const read = readCount(st);
+  return arts.map((a, i) => ({
+    id: a.id,
+    name: a.name,
+    kind: a.kind,
+    face: i >= read ? 'veil' : st.seen.has(a.id) ? 'known' : 'unknown',
+    gap: a.gapFrom != null,
+    now: st.turn?.kind === 'enemy' && st.t >= a.start,
+  }));
+}

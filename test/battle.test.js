@@ -1,0 +1,167 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createBattle, advance, omen, actionsFor } from '../src/core/battle.js';
+import { ENEMIES, ARTS } from '../src/data/enemies.js';
+
+// トレーニングの相手を、敵の番から始める（並び：スラスト・スイープ・ウェーブ…）
+function enemyTurn(rot = 0, extra = {}) {
+  return createBattle({ enemy: 'dummy', start: 'enemy', rot, player: { spd: 12 }, log: true, ...extra });
+}
+function firstHit(st) {
+  return st.turn.arts[0].hits[0];
+}
+function outcomeWith(rot, inputsFor) {
+  const st = enemyTurn(rot);
+  const h = firstHit(st);
+  advance(st, h.T + 200, inputsFor(h.T));
+  return { h, st };
+}
+
+test('スラスト：届く 100ms 前に動くとジャストステップ', () => {
+  const { h, st } = outcomeWith(0, (T) => [{ t: T - 100, k: 'left' }]);
+  assert.equal(h.outcome, 'just');
+  assert.equal(st.player.combo, 1);
+  assert.equal(st.player.tp, 8);
+});
+
+test('スラスト：早めに動くと普通のステップ、動かないと当たる', () => {
+  assert.equal(outcomeWith(0, (T) => [{ t: T - 500, k: 'left' }]).h.outcome, 'step');
+  const { h, st } = outcomeWith(0, () => []);
+  assert.equal(h.outcome, 'hit');
+  assert.ok(st.player.hp < st.player.maxHp);
+});
+
+test('届いた少し後（stepLate の中）に動いても間に合う', () => {
+  assert.equal(outcomeWith(0, (T) => [{ t: T + 30, k: 'right' }]).h.outcome, 'just');
+  assert.equal(outcomeWith(0, (T) => [{ t: T + 90, k: 'right' }]).h.outcome, 'hit');
+});
+
+test('パリィ・ガード・連打', () => {
+  assert.equal(outcomeWith(0, (T) => [{ t: T + 20, k: 'guard' }, { t: T + 120, k: 'guardUp' }]).h.outcome, 'parry');
+  assert.equal(outcomeWith(0, (T) => [{ t: T - 400, k: 'guard' }]).h.outcome, 'guard');
+  // 連打：直前に押していると、窓の中の押しもパリィにならない
+  assert.equal(outcomeWith(0, (T) => [{ t: T - 150, k: 'guard' }, { t: T - 140, k: 'guardUp' }, { t: T, k: 'guard' }, { t: T + 50, k: 'guardUp' }]).h.outcome, 'guard', '連打はガード止まり');
+});
+
+test('ガードはコンボを 0 にし、ステップはそのまま', () => {
+  const st = enemyTurn(0);
+  st.player.combo = 5;
+  const h = firstHit(st);
+  advance(st, h.T + 200, [{ t: h.T - 500, k: 'left' }]);
+  assert.equal(st.player.combo, 5);
+  const st2 = enemyTurn(0);
+  st2.player.combo = 5;
+  advance(st2, firstHit(st2).T + 200, [{ t: firstHit(st2).T - 400, k: 'guard' }]);
+  assert.equal(st2.player.combo, 0);
+});
+
+test('ウェーブは跳ぶとよけられ、動いてもよけられない', () => {
+  // rot=2 → 最初のアーツがウェーブ
+  assert.equal(outcomeWith(2, (T) => [{ t: T - 120, k: 'jump' }]).h.outcome, 'just');
+  assert.equal(outcomeWith(2, (T) => [{ t: T - 100, k: 'left' }]).h.outcome, 'hit');
+});
+
+test('スラムは防ぐだけ、グラブは防げない', () => {
+  assert.equal(outcomeWith(3, (T) => [{ t: T - 100, k: 'left' }]).h.outcome, 'hit');
+  assert.equal(outcomeWith(3, (T) => [{ t: T, k: 'guard' }]).h.outcome, 'parry');
+  assert.equal(outcomeWith(4, (T) => [{ t: T, k: 'guard' }]).h.outcome, 'hit');
+  assert.equal(outcomeWith(4, (T) => [{ t: T - 100, k: 'right' }]).h.outcome, 'just');
+});
+
+test('空中では横に動けず、跳んでいる間のスラストは当たる', () => {
+  const { h, st } = outcomeWith(0, (T) => [{ t: T - 200, k: 'jump' }, { t: T - 100, k: 'left' }]);
+  assert.equal(h.outcome, 'hit');
+  assert.equal(st.player.moves.length, 0);
+});
+
+test('ホーミングは届く少し前の列に決まる', () => {
+  const st = enemyTurn(5);
+  const h = firstHit(st);
+  // 早く動いても追ってくる
+  advance(st, h.T + 200, [{ t: h.T - 600, k: 'left' }]);
+  assert.equal(h.outcome, 'hit');
+  const st2 = enemyTurn(5);
+  const h2 = firstHit(st2);
+  advance(st2, h2.T + 200, [{ t: h2.T - 120, k: 'left' }]);
+  assert.equal(h2.outcome, 'just');
+});
+
+test('自分の番：リンクでつながり、早すぎると切れる', () => {
+  const st = createBattle({ enemy: 'dozelamb', player: { weapons: ['blade', 'bow'] } });
+  assert.equal(st.turn.kind, 'player');
+  const a0 = st.turn.actions;
+  advance(st, 1000, [{ t: 100, k: 'k0' }, { t: 100 + 400, k: 'k0' }]);
+  assert.equal(st.stats.link, 1);
+  assert.equal(st.turn.actions, a0 - 1, 'リンクはアクションを使わない');
+  const st2 = createBattle({ enemy: 'dozelamb', player: { weapons: ['blade', 'bow'] } });
+  advance(st2, 1500, [{ t: 100, k: 'k0' }, { t: 250, k: 'k0' }, { t: 500, k: 'k0' }]);
+  assert.equal(st2.stats.link, 0);
+  assert.equal(st2.stats.linkMiss, 1);
+});
+
+test('派生：ブレード J→J→K でクロスエッジ', () => {
+  const st = createBattle({ enemy: 'dozelamb', player: { weapons: ['blade', 'bow'] } });
+  advance(st, 3000, [{ t: 100, k: 'k0' }, { t: 500, k: 'k0' }, { t: 900, k: 'k1' }]);
+  const names = st.events.filter((e) => e.type === 'tech').map((e) => e.name);
+  assert.deepEqual(names, ['スラッシュ', 'リターン', 'クロスエッジ']);
+});
+
+test('アクションを使い切ると敵の番になる', () => {
+  const st = createBattle({ enemy: 'dozelamb' });
+  const n = st.turn.actions;
+  const ins = [];
+  for (let i = 0; i < n; i++) ins.push({ t: 100 + i * 1500, k: 'k3' });
+  advance(st, 100 + n * 1500 + 1000, ins);
+  assert.equal(st.turn.kind, 'enemy');
+  assert.equal(actionsFor(10), 2);
+  assert.equal(actionsFor(30), 4);
+});
+
+test('パリィでブレイクがたまり、満ちると敵の番が止まる', () => {
+  const st = enemyTurn(3);
+  st.enemy.brk = st.enemy.brkMax - 10;
+  const h = firstHit(st);
+  advance(st, h.T + 900, [{ t: h.T, k: 'guard' }, { t: h.T + 50, k: 'guardUp' }]);
+  assert.equal(st.stats.breaks, 1);
+  assert.equal(st.turn.kind, 'player');
+  assert.equal(st.turn.actions, actionsFor(12) + 1);
+});
+
+test('カットイン：ギャップで TP を使う', () => {
+  const st = enemyTurn(3); // スラムの後にギャップ
+  st.player.tp = 50;
+  const a = st.turn.arts[0];
+  advance(st, a.gapFrom + 200, [{ t: a.hits[0].T, k: 'guard' }, { t: a.gapFrom + 100, k: 'k0' }]);
+  assert.equal(st.stats.cut, 1);
+  assert.ok(st.player.tp < 50);
+});
+
+test('同じ入力なら同じ結果', () => {
+  const ins = [{ t: 100, k: 'k3' }, { t: 540, k: 'k5' }, { t: 3000, k: 'k4' }, { t: 4000, k: 'left' }, { t: 6000, k: 'guard' }, { t: 6100, k: 'guardUp' }, { t: 8000, k: 'jump' }];
+  const a = createBattle({ enemy: 'hushowl' });
+  const b = createBattle({ enemy: 'hushowl' });
+  advance(a, 20000, ins);
+  for (let t = 0; t <= 20000; t += 16) advance(b, t, ins.filter((i) => i.t > t - 16 && i.t <= t));
+  assert.equal(a.player.hp, b.player.hp);
+  assert.equal(a.enemy.hp, b.enemy.hp);
+  assert.deepEqual(a.stats, b.stats);
+});
+
+test('帯：リードより先はベール、見ていないアーツはアンノウン', () => {
+  const st = createBattle({ enemy: 'hushowl', player: { spd: 0 } });
+  const cards = omen(st);
+  assert.ok(cards.length >= 2);
+  assert.equal(cards[0].face, 'unknown');
+  assert.equal(cards[1].face, 'veil', '強敵はリード 2−1＝1');
+  const st2 = createBattle({ enemy: 'hushowl', player: { spd: 0 }, seen: Object.keys(ARTS) });
+  assert.equal(omen(st2)[0].face, 'known');
+});
+
+test('データ：ローテーションのアーツがすべてある', () => {
+  for (const [id, e] of Object.entries(ENEMIES)) {
+    for (const P of e.phases) for (const r of P.rotation) {
+      const name = typeof r === 'string' ? r : r.art;
+      assert.ok(ARTS[name], `${id} の ${name}`);
+    }
+  }
+});
