@@ -14,7 +14,12 @@ export const DEFAULT_TUNE = Object.freeze({
   counterPow: 0.5, // パリィ・カウンターの威力：0.5＋0.6×コンボ（コンボ 20 で 12.5、技の1番ぶん）
   counterPer: 0.6,
   counterBrk: 2, // カウンターのブレイク：コンボ1つにつき
-  cutLock: 400, // ギャップの外で技のキーを押したら、何 ms カットインを出せない
+  cutLock: 400,
+  tpJust: 8, // ジャストステップで たまる TP
+  tpParry: 4,
+  tpLink: 3,
+  guardMul: 0.2, // ガードで受ける量
+  cutTpMul: 1, // カットインの TP の掛け // ギャップの外で技のキーを押したら、何 ms カットインを出せない
   travel: Object.freeze({ far: 1200, mid: 900, near: 600 }), // 届くまでの時間
 });
 

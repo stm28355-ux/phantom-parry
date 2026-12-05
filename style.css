@@ -127,3 +127,16 @@ legend { padding: 0 8px; font-weight: 800; color: #ffe9a8; }
 #hres-note { margin-top: 14px; }
 #hres-note .next { margin: 0; font-size: 17px; color: #e3dbff; }
 .card h3 small { margin-left: 12px; font-size: 14px; color: #cfc4ff; font-weight: 400; }
+
+/* スキル */
+#skills-sp { font-size: 20px !important; color: #ffe9a8 !important; font-weight: 800; }
+.menu button.cant { opacity: 0.6; }
+.dots i, .nodes li i { display: inline-block; width: 14px; height: 14px; margin: 0 2px; border-radius: 50%; border: 2px solid var(--c); vertical-align: middle; }
+.dots i.on, .nodes li.on i { background: var(--c); box-shadow: 0 0 8px var(--c); }
+.nodes li { display: grid; grid-template-columns: 28px 40px 1fr; align-items: center; gap: 8px; padding: 9px 6px; border-bottom: 1px solid rgba(200,180,255,0.12); font-size: 16px; color: #9a90c8; }
+.nodes li.on { color: #fff; }
+.nodes li.next { color: #fff; background: rgba(255,255,255,0.06); border-radius: 10px; }
+.nodes li b { color: #ffe9a8; font-size: 14px; }
+.sp { margin: 8px 0 0; color: #ffe9a8; font-weight: 800; }
+.st { flex-wrap: wrap; }
+.st span { min-width: 120px; }

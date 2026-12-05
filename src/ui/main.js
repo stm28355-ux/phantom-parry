@@ -8,6 +8,8 @@ import { REGIONS, MATERIALS, DROPS, findQuest } from '../data/regions.js';
 import { startSortie, battlePlayer, afterBattle, finishQuest, questOpen, expToNext, levelStats, hpForBattle, isElite } from '../core/game.js';
 import { loadGame, saveGame, hasSave } from './save.js';
 import { WEAPON_ORDER, TIER_MAX, tierCost, tierOpen, canForge, forge, setStars, tierMul } from '../core/game.js';
+import { SKILL_TREE } from '../data/skills.js';
+import { nextSkill, learnSkill, resetSkills, playerFor } from '../core/game.js';
 import { createHammer, hammerInput, hammerAdvance, hammerResult } from '../core/hammer.js';
 import { drawHammer, newHammerView } from './hammer-draw.js';
 import { WEAPONS } from '../data/weapons.js';
@@ -45,7 +47,7 @@ let G = null; // 冒険の記録
 let SORTIE = null; // いまの出撃
 let HM = null; // いまの打ち
 let settingsFrom = 'title';
-const SCREENS = ['title', 'settings', 'pause', 'result', 'base', 'board', 'forge', 'hres'];
+const SCREENS = ['title', 'settings', 'pause', 'result', 'base', 'board', 'forge', 'hres', 'skills'];
 function show(name) {
   if (name === 'settings' && screen !== 'settings' && screen !== 'battle') settingsFrom = screen;
   screen = name;
@@ -58,6 +60,7 @@ function show(name) {
   if (name === 'base') renderBase();
   if (name === 'board') renderBoard();
   if (name === 'forge') renderForge();
+  if (name === 'skills') renderSkills();
 }
 function focusFirst(menu) {
   const b = menu.querySelector('button');
@@ -342,7 +345,7 @@ function frame(now) {
     frameHammer(now);
     return;
   }
-  if (!B || ['title', 'settings', 'base', 'board', 'forge'].includes(screen)) {
+  if (!B || ['title', 'settings', 'base', 'board', 'forge', 'skills'].includes(screen)) {
     drawBackground(g, now, 1200);
     drawVignette(g);
     return;
@@ -558,7 +561,7 @@ function menuKey(e) {
     e.preventDefault();
     if (screen === 'pause') resume();
     else if (screen === 'result' && (!B?.sortie || B.next === 'clear' || !SORTIE)) quitBattle();
-    else if (screen === 'board' || screen === 'forge') {
+    else if (screen === 'board' || screen === 'forge' || screen === 'skills') {
       sfx.menu();
       show('base');
     } else if (screen === 'hres') {
@@ -595,6 +598,17 @@ function act(a, btn) {
     HM = null;
     show('forge');
   } else if (a === 'hagain') startHammer(HM.w, HM.tier);
+  else if (a === 'skills') show('skills');
+  else if (a.startsWith('k:')) {
+    if (learnSkill(G, a.slice(2))) {
+      saveGame(G);
+      renderSkills(a.slice(2));
+    }
+  } else if (a === 'kreset') {
+    resetSkills(G);
+    saveGame(G);
+    renderSkills();
+  }
   else if (a.startsWith('w:')) startHammer(a.slice(2), G.weapons[a.slice(2)].tier);
   else if (a.startsWith('f:')) {
     const [, w, t] = a.split(':');
@@ -737,7 +751,7 @@ function rewardHtml(out, { quest }) {
 }
 function renderBase() {
   if (!G) G = loadGame();
-  const s = levelStats(G.level);
+  const s = playerFor(G);
   const need = expToNext(G.level);
   const weapons = G.equip.weapons
     .map((id) => `<li><b style="color:${WEAPONS[id].color}">${WEAPONS[id].name}</b><span>段 ${G.weapons[id].tier}</span><span class="stars">${'★'.repeat(G.weapons[id].stars)}${'☆'.repeat(3 - G.weapons[id].stars)}</span></li>`)
@@ -745,7 +759,8 @@ function renderBase() {
   const mats = Object.entries(G.mats).filter(([, n]) => n > 0);
   $('base-status').innerHTML = `
     <div class="lv"><b>Lv ${G.level}</b><div class="bar"><i style="width:${Math.round((100 * G.exp) / need)}%"></i></div><small>次まで ${need - G.exp}</small></div>
-    <div class="st"><span>HP<b>${s.hp}</b></span><span>攻撃<b>${s.atk}</b></span><span>防御<b>${s.def}</b></span></div>
+    <div class="st"><span>HP<b>${s.hp}</b></span><span>攻撃<b>${s.atk}</b></span><span>防御<b>${s.def}</b></span><span>スピード<b>${s.spd}</b></span><span>リード<b>${s.read}</b></span></div>
+    ${G.sp ? `<p class="sp">スキルポイント ${G.sp}（スキルで使える）</p>` : ''}
     <h3>武器</h3><ul class="weapons">${weapons}</ul>
     <h3>素材</h3><ul class="mats">${mats.length ? mats.map(([id, n]) => `<li>${matName(id)}<b>×${n}</b></li>`).join('') : '<li class="dim">まだない（依頼で集める）</li>'}</ul>`;
   focusFirst($('base-menu'));
@@ -918,5 +933,37 @@ function showHammerResult() {
   resultAt = performance.now();
   focusFirst($('hres'));
 }
+
+// ── スキル ──
+function renderSkills(focus) {
+  if (!G) G = loadGame();
+  let html = '';
+  for (const d of SKILL_TREE) {
+    const k = G.skills[d.id] || 0;
+    const n = nextSkill(G, d.id);
+    const dots = d.nodes.map((_, i) => `<i class="${i < k ? 'on' : ''}" style="--c:${d.color}"></i>`).join('');
+    html += `<button data-act="k:${d.id}" data-d="${d.id}" class="${n && G.sp >= n.cost ? '' : 'cant'}"><b style="color:${d.color}">${d.name}</b><small class="dots">${dots}</small><small>${n ? `次 ${n.cost}P` : '全部'}</small></button>`;
+  }
+  html += `<button data-act="kreset" data-d=""><b>振り直す</b><small>無料・全部外してポイントを戻す</small></button>`;
+  $('skills-menu').innerHTML = html;
+  $('skills-sp').textContent = `スキルポイント ${G.sp}`;
+  const btn = focus && $('skills-menu').querySelector(`[data-d="${focus}"]`);
+  if (btn) btn.focus();
+  else focusFirst($('skills-menu'));
+  renderSkillDetail(focus || SKILL_TREE[0].id);
+}
+function renderSkillDetail(id) {
+  const d = SKILL_TREE.find((x) => x.id === id);
+  if (!d) {
+    $('skills-detail').innerHTML = '<h3>振り直す</h3><p class="story">取ったスキルを全部外して、ポイントを戻します。強敵ごとに試してかまいません。</p>';
+    return;
+  }
+  const k = G.skills[d.id] || 0;
+  const rows = d.nodes.map((n, i) => `<li class="${i < k ? 'on' : i === k ? 'next' : ''}" style="--c:${d.color}"><i></i><b>${n.cost}P</b><span>${n.text}</span></li>`).join('');
+  $('skills-detail').innerHTML = `<h3 style="color:${d.color}">${d.name}<small>${d.about}</small></h3>
+    <p class="story">上から順に取る。J で次の1つを取る（ポイントが足りないと取れない）</p><ul class="nodes">${rows}</ul>`;
+}
+$('skills-menu').addEventListener('focusin', (e) => renderSkillDetail(e.target.closest('button')?.dataset.d));
+$('skills-menu').addEventListener('pointerover', (e) => e.target.closest('button')?.focus());
 
 show('title');

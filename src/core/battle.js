@@ -17,6 +17,8 @@ export function createBattle(opts = {}) {
   const def = typeof opts.enemy === 'string' || !opts.enemy ? ENEMIES[opts.enemy || 'dozelamb'] : opts.enemy;
   const pl = opts.player || {};
   const tune = makeTune(opts.tune || {});
+  // 装備とスキルの足し算（判定の幅・TP など）
+  for (const [k, v] of Object.entries(pl.tuneAdd || {})) if (typeof tune[k] === 'number') tune[k] += v;
   const st = {
     t: 0,
     tune,
@@ -398,11 +400,11 @@ function resolveHit(st, art, h, now) {
   st.stats[outcome]++;
   let dmg = 0;
   if (outcome === 'just') {
-    p.tp = Math.min(100, p.tp + 8);
+    p.tp = Math.min(100, p.tp + tn.tpJust);
     addCombo(st, 1);
   } else if (outcome === 'parry') {
     // パリィ・カウンター：たまったコンボを一撃に変えて返す（コンボは 0 に戻る＝防御では続かない）
-    p.tp = Math.min(100, p.tp + 4);
+    p.tp = Math.min(100, p.tp + tn.tpParry);
     const c = Math.min(p.combo, 20);
     p.combo = 0;
     e.brk += tn.parryBrk * (K.parryBreak || 1) + tn.counterBrk * c;
@@ -410,7 +412,7 @@ function resolveHit(st, art, h, now) {
     st.stats.counterDmg = (st.stats.counterDmg || 0) + cd;
     emit(st, { type: 'counter', dmg: cd, combo: c });
   } else if (outcome === 'guard' || outcome === 'hit') {
-    const mul = outcome === 'guard' ? 0.2 : 1;
+    const mul = outcome === 'guard' ? tn.guardMul : 1;
     dmg = Math.max(1, Math.round((h.pow * e.def.atk * mul * 100) / (100 + p.def * 5)));
     p.combo = 0;
     damagePlayer(st, dmg);
@@ -470,12 +472,13 @@ function cutIn(st, idx, t) {
   }
   const w = p.weapons[idx < 3 ? 0 : 1];
   const C = WEAPONS[w].cut[idx % 3];
-  if (p.tp < C.tp) {
-    emit(st, { type: 'cutNoTp', need: C.tp });
+  const need = Math.round(C.tp * st.tune.cutTpMul);
+  if (p.tp < need) {
+    emit(st, { type: 'cutNoTp', need });
     return;
   }
   a.cut = true;
-  p.tp -= C.tp;
+  p.tp -= need;
   st.stats.cut++;
   addCombo(st, 1);
   const dmg = dealDamage(st, C.pow, w, false);
@@ -512,7 +515,7 @@ function techKey(st, idx, t) {
         const sw = w !== c.weapon;
         const nodeId = !sw && N.branch && N.branch[k] ? N.branch[k] : W.base[k];
         addCombo(st, 1);
-        p.tp = Math.min(100, p.tp + 3 + (W.tpBonus || 0));
+        p.tp = Math.min(100, p.tp + st.tune.tpLink + (W.tpBonus || 0));
         st.stats.link++;
         schedule(st, Math.max(t, center), 'techStart', { w, node: nodeId, chain: c.chain + 1, sw });
         emit(st, { type: 'link', off: Math.round(t - center), sw });

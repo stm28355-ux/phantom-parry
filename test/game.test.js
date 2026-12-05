@@ -86,3 +86,27 @@ test('持ち越した HP で次の戦いが始まる', () => {
   assert.equal(st.player.hp, s.hp);
   assert.equal(st.player.maxHp, s.maxHp);
 });
+
+test('スキル：順に取り、ポイントが足りないと取れない。振り直すと戻る。戦いの自分に入る', async () => {
+  const { learnSkill, resetSkills, mods } = await import('../src/core/game.js');
+  const g = newGame();
+  g.sp = 4;
+  assert.ok(learnSkill(g, 'foot'));
+  assert.ok(learnSkill(g, 'foot'));
+  assert.equal(g.sp, 1);
+  assert.ok(!learnSkill(g, 'foot'), '3つめは 3 ポイント');
+  assert.equal(playerFor(g).spd, 15);
+  assert.equal(playerFor(g).tuneAdd.tpJust, 2);
+  const st = createBattle({ enemy: 'dozelamb', player: playerFor(g) });
+  assert.equal(st.tune.tpJust, 10);
+  resetSkills(g);
+  assert.equal(g.sp, 4);
+  assert.equal(mods(g).spd, 0);
+});
+
+test('スキルは全部は取れない（レベル上限のポイントより合計が多い）', async () => {
+  const { SKILL_TREE } = await import('../src/data/skills.js');
+  const { LEVEL_CAP } = await import('../src/core/game.js');
+  const total = SKILL_TREE.reduce((a, d) => a + d.nodes.reduce((b, n) => b + n.cost, 0), 0);
+  assert.ok(total > LEVEL_CAP - 1);
+});

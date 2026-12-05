@@ -3,6 +3,7 @@
 
 import { ENEMIES } from '../data/enemies.js';
 import { REGIONS, DROPS, findQuest } from '../data/regions.js';
+import { SKILL_TREE } from '../data/skills.js';
 
 export const SAVE_VERSION = 1;
 export const LEVEL_CAP = 40;
@@ -71,9 +72,45 @@ export function tierMul(tier, stars = 1) {
 // 戦いの自分（createBattle の player）
 export function playerFor(g) {
   const s = levelStats(g.level);
+  const m = mods(g);
   const tm = {};
   for (const [w, x] of Object.entries(g.weapons)) tm[w] = tierMul(x.tier, x.stars);
-  return { hp: s.hp, atk: s.atk, def: s.def, spd: s.spd, read: 2, weapons: g.equip.weapons.slice(), tierMul: tm, tp: 0 };
+  return {
+    hp: s.hp + m.hp, atk: s.atk + m.atk, def: s.def + m.def, spd: s.spd + m.spd, read: 2 + m.read,
+    weapons: g.equip.weapons.slice(), tierMul: tm, tp: 0, tuneAdd: m.tune,
+  };
+}
+
+// スキル（と、のちに防具・アクセサリー）の足し算
+export function mods(g) {
+  const m = { hp: 0, atk: 0, def: 0, spd: 0, read: 0, tune: {} };
+  const add = (mod) => {
+    for (const [k, v] of Object.entries(mod)) {
+      if (k === 'tune') for (const [a, b] of Object.entries(v)) m.tune[a] = (m.tune[a] || 0) + b;
+      else m[k] += v;
+    }
+  };
+  for (const d of SKILL_TREE) for (const n of d.nodes.slice(0, g.skills[d.id] || 0)) add(n.mod);
+  return m;
+}
+
+// ── スキル ──
+export function nextSkill(g, dir) {
+  const d = SKILL_TREE.find((x) => x.id === dir);
+  const k = g.skills[dir] || 0;
+  return d && k < d.nodes.length ? d.nodes[k] : null;
+}
+export function learnSkill(g, dir) {
+  const n = nextSkill(g, dir);
+  if (!n || g.sp < n.cost) return false;
+  g.sp -= n.cost;
+  g.skills[dir] = (g.skills[dir] || 0) + 1;
+  return true;
+}
+// 振り直し（無料）：取ったスキルをすべて外し、ポイントを戻す
+export function resetSkills(g) {
+  for (const d of SKILL_TREE) for (const n of d.nodes.slice(0, g.skills[d.id] || 0)) g.sp += n.cost;
+  g.skills = {};
 }
 
 // ── 出撃 ──
