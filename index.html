@@ -73,7 +73,8 @@
         <button data-act="board"><b>クエストボード</b><small>依頼を受けて出撃</small></button>
         <button data-act="forge"><b>フォージ</b><small>武器を鍛える・打ち直す</small></button>
         <button data-act="skills"><b>スキル</b><small>4方向の育ち・振り直しは無料</small></button>
-        <button data-act="dummy"><b>トレーニング</b><small>全部の種類の攻撃を試す</small></button>
+        <button data-act="log"><b>ナイトメアログ</b><small>会った悪夢とアーツ・選んで練習</small></button>
+        <button data-act="dummy"><b>トレーニング</b><small>全部の種類の攻撃を試す・ずれ合わせ</small></button>
         <button data-act="settings"><b>設定と手触り</b><small>判定の幅・速さ・ずれ</small></button>
         <button data-act="title"><b>タイトルへ</b><small>記録は残る</small></button>
       </div>
@@ -107,6 +108,15 @@
       <div class="card" id="skills-detail"></div>
     </div>
     <p class="hint"><kbd>W</kbd><kbd>S</kbd> 選ぶ　<kbd>J</kbd> 取る　<kbd>K</kbd> もどる</p>
+  </section>
+
+  <section id="log" class="screen hidden">
+    <header class="place"><h2>ナイトメアログ</h2><p>見切ったアーツは、戦いの帯で種類が出る。選んで練習できる</p></header>
+    <div class="base-body">
+      <div class="menu" id="log-menu"></div>
+      <div class="card" id="log-detail"></div>
+    </div>
+    <p class="hint"><kbd>W</kbd><kbd>S</kbd> 選ぶ　<kbd>J</kbd> 練習　<kbd>K</kbd> もどる</p>
   </section>
 
   <section id="hres" class="screen overlay hidden">

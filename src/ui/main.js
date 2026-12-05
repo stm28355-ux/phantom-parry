@@ -16,7 +16,7 @@ import { WEAPONS } from '../data/weapons.js';
 import { makeTune } from '../core/tune.js';
 import { loadSettings, saveSettings, battleTune, DEFAULTS } from './settings.js';
 import { initAudio, setVolume, sfx, audioNow, suspendAudio, resumeAudio } from './sound.js';
-import { drawBattle, drawBackground, drawVignette, newView, laneX, OUT_UI, W, H, font } from './draw.js';
+import { drawBattle, drawBackground, drawVignette, newView, laneX, OUT_UI, W, H, font, KUI, HOW_TEXT } from './draw.js';
 import { VERSION } from '../version.js';
 
 const LAG = 20;
@@ -47,7 +47,7 @@ let G = null; // 冒険の記録
 let SORTIE = null; // いまの出撃
 let HM = null; // いまの打ち
 let settingsFrom = 'title';
-const SCREENS = ['title', 'settings', 'pause', 'result', 'base', 'board', 'forge', 'hres', 'skills'];
+const SCREENS = ['title', 'settings', 'pause', 'result', 'base', 'board', 'forge', 'hres', 'skills', 'log'];
 function show(name) {
   if (name === 'settings' && screen !== 'settings' && screen !== 'battle') settingsFrom = screen;
   screen = name;
@@ -61,6 +61,7 @@ function show(name) {
   if (name === 'board') renderBoard();
   if (name === 'forge') renderForge();
   if (name === 'skills') renderSkills();
+  if (name === 'log') renderLog();
 }
 function focusFirst(menu) {
   const b = menu.querySelector('button');
@@ -88,14 +89,15 @@ function saveSeen(set) {
 function startBattle(enemyId, from = 'title', extra = {}) {
   initAudio();
   // トレーニングは全部のアーツを知っている（札に種類が出る）
-  const st = createBattle({ enemy: enemyId, tune: battleTune(S), log: true, seen: enemyId === 'dummy' ? Object.keys(ARTS) : loadSeen(), player: extra.player });
+  const practice = !!extra.def;
+  const st = createBattle({ enemy: extra.def || enemyId, tune: battleTune(S), log: true, seen: enemyId === 'dummy' || practice ? Object.keys(ARTS) : loadSeen(), player: extra.player });
   const V = newView();
   V.enemyId = enemyId;
   V.banner = { text: 'あなたの番', color: '#ffe9a8', t0: 0, dur: 1100 };
   B = {
     st, V, enemyId, from,
-    sortie: !!extra.sortie, next: null,
-    training: enemyId === 'dummy',
+    sortie: !!extra.sortie, next: null, def: extra.def,
+    training: enemyId === 'dummy' || practice,
     t0: performance.now() + 500,
     pausedTotal: 0, paused: false, pauseAt: 0,
     inbox: [], sHeld: false, lastS: -1e9,
@@ -345,7 +347,7 @@ function frame(now) {
     frameHammer(now);
     return;
   }
-  if (!B || ['title', 'settings', 'base', 'board', 'forge', 'skills'].includes(screen)) {
+  if (!B || ['title', 'settings', 'base', 'board', 'forge', 'skills', 'log'].includes(screen)) {
     drawBackground(g, now, 1200);
     drawVignette(g);
     return;
@@ -561,7 +563,7 @@ function menuKey(e) {
     e.preventDefault();
     if (screen === 'pause') resume();
     else if (screen === 'result' && (!B?.sortie || B.next === 'clear' || !SORTIE)) quitBattle();
-    else if (screen === 'board' || screen === 'forge' || screen === 'skills') {
+    else if (screen === 'board' || screen === 'forge' || screen === 'skills' || screen === 'log') {
       sfx.menu();
       show('base');
     } else if (screen === 'hres') {
@@ -586,7 +588,7 @@ function act(a, btn) {
   else if (a === 'resume') resume();
   else if (a === 'retry') {
     if (B.sortie && SORTIE) startSortieBattle();
-    else startBattle(B.enemyId, B.from);
+    else startBattle(B.enemyId, B.from, { def: B.def });
   } else if (a === 'quit' || a === 'leave' || a === 'home') quitBattle();
   else if (a === 'play') {
     G = loadGame();
@@ -599,6 +601,11 @@ function act(a, btn) {
     show('forge');
   } else if (a === 'hagain') startHammer(HM.w, HM.tier);
   else if (a === 'skills') show('skills');
+  else if (a === 'log') show('log');
+  else if (a.startsWith('p:')) {
+    const [, eid, art] = a.split(':');
+    startPractice(eid, art);
+  }
   else if (a.startsWith('k:')) {
     if (learnSkill(G, a.slice(2))) {
       saveGame(G);
@@ -965,5 +972,68 @@ function renderSkillDetail(id) {
 }
 $('skills-menu').addEventListener('focusin', (e) => renderSkillDetail(e.target.closest('button')?.dataset.d));
 $('skills-menu').addEventListener('pointerover', (e) => e.target.closest('button')?.focus());
+
+// ── ナイトメアログ（敵とアーツの図鑑）と練習 ──
+const RANK_TEXT = { minion: '雑魚', elite: '強敵', boss: 'ボス' };
+const DIST_TEXT = { far: 'ファー（遠い）', mid: 'ミドル', near: 'ニア（近い）' };
+function artsOf(eid) {
+  const names = [];
+  for (const P of ENEMIES[eid].phases) for (const r of P.rotation) {
+    const a = typeof r === 'string' ? r : r.art;
+    if (!names.includes(a)) names.push(a);
+  }
+  return names;
+}
+const logEnemies = () => Object.keys(ENEMIES).filter((id) => !ENEMIES[id].training).sort((a, b) => ENEMIES[a].region - ENEMIES[b].region);
+const met = (eid) => artsOf(eid).some((a) => G.seen.includes(a));
+function renderLog() {
+  if (!G) G = loadGame();
+  let html = '';
+  let n = 0;
+  for (const eid of logEnemies()) {
+    const e = ENEMIES[eid];
+    if (!met(eid)) {
+      html += `<div class="locked"><b>？？？</b><small>${REGIONS.find((r) => r.id === e.region)?.name || ''}</small></div>`;
+      continue;
+    }
+    n++;
+    const arts = artsOf(eid);
+    const seen = arts.filter((a) => G.seen.includes(a));
+    html += `<button data-act="p:${eid}" data-e="${eid}"><b style="color:${e.color}">${e.name}</b><small>見切った ${seen.length}/${arts.length}・全部を練習</small></button>`;
+    for (const a of seen) html += `<button class="sub" data-act="p:${eid}:${a}" data-e="${eid}"><b>└ <i class="kdot" style="background:${KUI[ARTS[a].kind].color}"></i>${ARTS[a].name}</b><small>だけ練習</small></button>`;
+  }
+  $('log-menu').innerHTML = html;
+  focusFirst($('log-menu'));
+  renderLogDetail($('log-menu').querySelector('button')?.dataset.e);
+}
+function renderLogDetail(eid) {
+  if (!eid) {
+    $('log-detail').innerHTML = '<p class="story">まだ出会った悪夢はいない。依頼で戦うと、会った悪夢とアーツがここに残る。</p>';
+    return;
+  }
+  const e = ENEMIES[eid];
+  const arts = artsOf(eid);
+  const rows = arts
+    .map((a) => {
+      if (!G.seen.includes(a)) return '<li class="dim"><i class="kdot"></i><b>？</b><span>まだ見ていない</span></li>';
+      const A = ARTS[a];
+      const k = KUI[A.kind];
+      const hits = A.hits.length > 1 ? `${A.hits.length}回` : '';
+      return `<li><i class="kdot" style="background:${k.color}"></i><b>${A.name}</b><span style="color:${k.color}">${k.label}${hits ? '・' + hits : ''}</span><span>${HOW_TEXT[k.how]}</span></li>`;
+    })
+    .join('');
+  $('log-detail').innerHTML = `<h3 style="color:${e.color}">${e.name}<small>${REGIONS.find((r) => r.id === e.region)?.name || ''}の${RANK_TEXT[e.rank]}</small></h3>
+    <div class="st"><span>HP<b>${e.hp}</b></span><span>距離<b class="small">${DIST_TEXT[e.distance]}</b></span><span>ブレイク<b>${e.brkMax}</b></span></div>
+    <h4>アーツ<small>J で練習（倒れない・HP は戻る）</small></h4><ul class="arts">${rows}</ul>`;
+}
+$('log-menu').addEventListener('focusin', (e) => renderLogDetail(e.target.closest('button')?.dataset.e));
+$('log-menu').addEventListener('pointerover', (e) => e.target.closest('button')?.focus());
+function startPractice(eid, art) {
+  const e = ENEMIES[eid];
+  const list = art ? [art] : artsOf(eid).filter((a) => G.seen.includes(a));
+  if (!list.length) return;
+  const def = { ...e, hp: 9999, training: true, phases: [{ hpBelow: 1, rotation: list }] };
+  startBattle(eid, 'log', { def });
+}
 
 show('title');

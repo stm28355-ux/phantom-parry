@@ -140,3 +140,9 @@ legend { padding: 0 8px; font-weight: 800; color: #ffe9a8; }
 .sp { margin: 8px 0 0; color: #ffe9a8; font-weight: 800; }
 .st { flex-wrap: wrap; }
 .st span { min-width: 120px; }
+
+/* ナイトメアログ */
+.kdot { display: inline-block; width: 12px; height: 12px; margin-right: 8px; border-radius: 3px; background: #5a5080; vertical-align: middle; }
+.arts li { display: grid; grid-template-columns: 24px 170px 150px 1fr; align-items: center; gap: 8px; padding: 9px 6px; border-bottom: 1px solid rgba(200,180,255,0.12); font-size: 16px; }
+.arts li > span:last-child { color: #cfc4ff; font-size: 14px; }
+.st b.small { font-size: 15px; }
