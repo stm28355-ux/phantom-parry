@@ -217,3 +217,16 @@ test('パリィ・カウンター：たまったコンボを一撃に変え、�
   // トレーニングは HP が戻るので、ダメージの記録で見る
   assert.ok(st.stats.counterDmg >= Math.round((0.5 + 0.6 * 20) * 10) || st.enemy.hp !== hp0);
 });
+
+test('まどろみ：決まった番目の札は眠り、始まると起きる。混ざるアーツは当たりごとに種類が違う', () => {
+  const st = createBattle({ enemy: 'hummingwitch', start: 'enemy', player: { spd: 0, read: 6 }, seen: Object.keys(ARTS) });
+  const cards = omen(st);
+  const k = cards.findIndex((c) => c.face === 'sleep');
+  assert.ok(k > 0, JSON.stringify(cards.map((c) => c.face)));
+  const a = st.turn.arts.find((x) => x.sleep);
+  advance(st, a.start + 1, []);
+  assert.ok(omen(st).every((c) => c.face !== 'sleep' || !c.now));
+  const mixed = createBattle({ enemy: 'sleepmoth', start: 'enemy', rot: 3, seen: Object.keys(ARTS) });
+  assert.deepEqual(mixed.turn.arts[0].hits.map((h) => h.kind), ['thrust', 'sweep']);
+  assert.equal(omen(mixed)[0].kinds.length, 2);
+});

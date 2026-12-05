@@ -512,7 +512,25 @@ export function drawOmen(g, st, t) {
     g.save();
     if (c.now) glow(g, '#ffe9a8', 16);
     rr(g, x, y, cw, ch, 9);
-    if (c.face === 'veil') {
+    if (c.face === 'sleep') {
+      const vg = g.createLinearGradient(x, y, x, y + ch);
+      vg.addColorStop(0, '#4a2a5e');
+      vg.addColorStop(1, '#22143a');
+      g.fillStyle = vg;
+      g.fill();
+      noGlow(g);
+      g.strokeStyle = '#e7a8ff';
+      g.lineWidth = 2;
+      g.setLineDash([6, 4]);
+      g.stroke();
+      g.setLineDash([]);
+      g.fillStyle = '#f2c8ff';
+      g.textAlign = 'center';
+      g.font = font(26, 900);
+      g.fillText('Z', x + cw / 2 - 8, y + ch / 2 + 10 + 3 * Math.sin(t / 300));
+      g.font = font(18, 900);
+      g.fillText('z', x + cw / 2 + 12, y + ch / 2 - 6 + 3 * Math.sin(t / 300 + 1));
+    } else if (c.face === 'veil') {
       const vg = g.createLinearGradient(x, y, x, y + ch);
       vg.addColorStop(0, '#2b1f52');
       vg.addColorStop(1, '#180f33');
@@ -558,6 +576,18 @@ export function drawOmen(g, st, t) {
       g.restore();
       kindIcon(g, c.kind, x + cw / 2, y + 24, 15);
       howIcon(g, ui.how, x + cw / 2, y + 62, 11, '#2b2140');
+      // 1つのアーツに別の種類が混ざる：右上に小さく
+      if (c.kinds && c.kinds.length > 1) {
+        const k2 = c.kinds.find((k) => k !== c.kind);
+        g.fillStyle = '#1c1538';
+        g.beginPath();
+        g.arc(x + cw - 4, y + 4, 13, 0, Math.PI * 2);
+        g.fill();
+        g.strokeStyle = KUI[k2].color;
+        g.lineWidth = 2;
+        g.stroke();
+        kindIcon(g, k2, x + cw - 4, y + 4, 8);
+      }
       g.fillStyle = '#2b2140';
       g.font = font(11);
       g.textAlign = 'center';

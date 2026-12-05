@@ -291,13 +291,15 @@ export function planChain(st, t0, commit) {
   const arts = [];
   for (let i = 0; i < n; i++) {
     const entry = normEntry(P.rotation[rot % P.rotation.length]);
+    // まどろみ：決まった番目のアーツは、札が眠って（伏せて）始まるまで見えない
+    const sleep = !!e.def.drowse && rot % e.def.drowse.every === e.def.drowse.every - 1;
     rot++;
     const A = ARTS[entry.art];
     const windup = entry.windup ?? A.windup;
     const release = cursor + windup;
     const hits = A.hits.map((h, j) => ({
       j,
-      kind: A.kind,
+      kind: h.kind ?? A.kind,
       spec: h.lanes,
       side: h.side,
       pow: h.pow ?? 1,
@@ -313,6 +315,8 @@ export function planChain(st, t0, commit) {
       id: entry.art,
       name: A.name,
       kind: A.kind,
+      kinds: [...new Set(hits.map((h) => h.kind))],
+      sleep,
       start: cursor,
       windup,
       release,
@@ -640,7 +644,8 @@ export function omen(st) {
     id: a.id,
     name: a.name,
     kind: a.kind,
-    face: i >= read ? 'veil' : st.seen.has(a.id) ? 'known' : 'unknown',
+    kinds: a.kinds || [a.kind],
+    face: i >= read ? 'veil' : a.sleep && !(st.turn?.kind === 'enemy' && st.t >= a.start) ? 'sleep' : st.seen.has(a.id) ? 'known' : 'unknown',
     gap: a.gapFrom != null,
     now: st.turn?.kind === 'enemy' && st.t >= a.start,
   }));

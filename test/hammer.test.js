@@ -66,8 +66,8 @@ test('打ち：大きい印は J を2回、1回だけは ok', () => {
 test('鍛える：段は地域のボスで開き、素材を払う。打ち直しは一番良い ★ を残す', () => {
   const g = newGame();
   assert.equal(canForge(g, 'blade', 2).why, 'まだ開いていない段');
-  const s = startSortie(g, 'r1q1');
-  for (let i = 0; i < 3; i++) afterBattle(s, { result: 'win', hpLeft: 100, stats: { hit: 0, parry: 3 }, ms: 1000 });
+  const s = startSortie(g, 'r1q5');
+  for (let i = 0; i < s.battles.length; i++) afterBattle(s, { result: 'win', hpLeft: 100, stats: { hit: 0, parry: 3 }, ms: 1000 });
   finishQuest(g, s);
   assert.ok(canForge(g, 'blade', 2).ok, JSON.stringify(canForge(g, 'blade', 2)));
   assert.equal(canForge(g, 'lance', 2).why, 'まだない武器');
@@ -76,7 +76,7 @@ test('鍛える：段は地域のボスで開き、素材を払う。打ち直�
   assert.equal(g.mats.lull_wool, wool - 8);
   assert.equal(g.weapons.blade.tier, 2);
   assert.equal(g.weapons.blade.stars, 1);
-  assert.equal(canForge(g, 'bow', 2).why, '素材が足りない', 'ボスの素材は 1回で 1つ');
+  assert.equal(canForge(g, 'bow', 2).why, '素材が足りない', '地域の素材は 1回では 1本分');
   assert.ok(setStars(g, 'blade', 2));
   assert.ok(!setStars(g, 'blade', 1));
   assert.equal(g.weapons.blade.stars, 2);

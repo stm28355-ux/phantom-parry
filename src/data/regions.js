@@ -8,7 +8,7 @@ export const REGIONS = [
     name: 'ララバイウッド',
     dream: '子守唄の森',
     material: 'lull_wool',
-    bossMat: 'owl_feather', // 地域のボスの素材（武器の段）。4d で地域1 のボスの物に置きかえる
+    bossMat: 'lull_score', // 地域のボスの素材（武器の段）
     color: '#9d7bff',
     quests: [
       {
@@ -18,6 +18,34 @@ export const REGIONS = [
         battles: ['dozelamb', 'dozelamb', 'hushowl'],
         medals: [{ kind: 'nohit' }, { kind: 'parry', n: 3 }, { kind: 'time', sec: 240 }],
       },
+      {
+        id: 'r1q2',
+        name: '粉の舞う小道',
+        text: '眠り粉の小道の奥で、あくびをする狼が旅人を眠らせている。',
+        battles: ['sleepmoth', 'dozelamb', 'sleepmoth', 'slumberwolf'],
+        medals: [{ kind: 'nohit' }, { kind: 'parry', n: 4 }, { kind: 'time', sec: 240 }],
+      },
+      {
+        id: 'r1q3',
+        name: 'まくらの丘',
+        text: '丘じゅうのまくらが跳ねている。その上で、ふくろうが荒ぶっている。',
+        battles: ['pillowcap', 'sleepmoth', 'hushowl_x'],
+        medals: [{ kind: 'nohit' }, { kind: 'parry', n: 5 }, { kind: 'time', sec: 270 }],
+      },
+      {
+        id: 'r1q4',
+        name: '月の遠吠え',
+        text: '夜ごとの遠吠えで、森の子守唄がかき消されている。',
+        battles: ['pillowcap', 'dozelamb', 'pillowcap', 'slumberwolf_x'],
+        medals: [{ kind: 'nohit' }, { kind: 'parry', n: 6 }, { kind: 'time', sec: 270 }],
+      },
+      {
+        id: 'r1q5',
+        name: '子守唄の魔女',
+        text: '森の子守唄を歌っていたのは、目覚めない魔女だった。歌を止めて、森を起こそう。',
+        battles: ['sleepmoth', 'pillowcap', 'dozelamb', 'hummingwitch'],
+        medals: [{ kind: 'nohit' }, { kind: 'parry', n: 6 }, { kind: 'time', sec: 330 }],
+      },
     ],
   },
 ];
@@ -26,12 +54,20 @@ export const REGIONS = [
 export const MATERIALS = {
   lull_wool: { name: 'まどろみの綿', region: 1 },
   owl_feather: { name: 'しじまの羽', region: 1 },
+  wolf_fang: { name: 'あくびの牙', region: 1 },
+  lull_score: { name: '子守唄の譜', region: 1 },
 };
 
 // 敵を倒したときの素材（運なし：決まった物が決まった数）
 export const DROPS = {
   dozelamb: { lull_wool: 2 },
   hushowl: { owl_feather: 1 },
+  sleepmoth: { lull_wool: 2 },
+  pillowcap: { lull_wool: 2 },
+  slumberwolf: { wolf_fang: 1 },
+  hushowl_x: { owl_feather: 2 },
+  slumberwolf_x: { wolf_fang: 2 },
+  hummingwitch: { lull_score: 2 },
 };
 
 export function findQuest(id) {
