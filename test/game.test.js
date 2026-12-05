@@ -125,3 +125,24 @@ test('地域のボスでランスが開き、装備で付け替えられる', as
   const r = runBattle({ enemy: 'slumberwolf', profile: 'normal', seed: 2, player: playerFor(g) });
   assert.equal(r.result, 'win');
 });
+
+test('防具とアクセサリー：素材で作り、付けると戦いの自分に入る。アクセサリーは2つまで', async () => {
+  const { craft, canCraft, equipArmor, equipAcc } = await import('../src/core/game.js');
+  const g = newGame();
+  assert.equal(canCraft(g, 'acc', 'bell').why, '素材が足りない');
+  g.mats = { lull_wool: 30, owl_feather: 3, wolf_fang: 6, lull_score: 1 };
+  for (const id of ['bell', 'collar', 'moondrop']) assert.ok(craft(g, 'acc', id));
+  assert.ok(craft(g, 'armor', 'owl_plate'));
+  assert.ok(!craft(g, 'armor', 'owl_plate'), '同じ物は1つ');
+  equipArmor(g, 'owl_plate');
+  equipAcc(g, 'bell');
+  equipAcc(g, 'collar');
+  equipAcc(g, 'moondrop');
+  assert.deepEqual(g.equip.acc, ['collar', 'moondrop'], '3つめは古い方と替える');
+  const p = playerFor(g);
+  assert.equal(p.def, 4 + 3);
+  assert.equal(p.spd, 10 - 3);
+  assert.equal(p.tuneAdd.stepEarly, 15);
+  equipAcc(g, 'collar');
+  assert.deepEqual(g.equip.acc, ['moondrop'], 'もう一度で外す');
+});

@@ -4,6 +4,7 @@
 import { ENEMIES } from '../data/enemies.js';
 import { REGIONS, DROPS, findQuest } from '../data/regions.js';
 import { SKILL_TREE } from '../data/skills.js';
+import { ARMOR, ACCS } from '../data/gear.js';
 
 export const SAVE_VERSION = 1;
 export const LEVEL_CAP = 40;
@@ -91,6 +92,8 @@ export function mods(g) {
     }
   };
   for (const d of SKILL_TREE) for (const n of d.nodes.slice(0, g.skills[d.id] || 0)) add(n.mod);
+  if (g.equip.armor && ARMOR[g.equip.armor]) add(ARMOR[g.equip.armor].mod);
+  for (const a of g.equip.acc) if (ACCS[a]) add(ACCS[a].mod);
   return m;
 }
 
@@ -238,6 +241,39 @@ export function equipWeapon(g, slot, w) {
   if (other === slot) return false;
   if (other >= 0) e[other] = e[slot];
   e[slot] = w;
+  return true;
+}
+
+// ── 防具とアクセサリー ──
+const GEAR = { armor: ARMOR, acc: ACCS };
+export function canCraft(g, kind, id) {
+  const it = GEAR[kind]?.[id];
+  if (!it) return { ok: false, why: 'ない物' };
+  if (g.owned[kind].includes(id)) return { ok: false, why: '持っている' };
+  const short = Object.entries(it.cost).filter(([m, n]) => (g.mats[m] || 0) < n);
+  return short.length ? { ok: false, why: '素材が足りない', short } : { ok: true };
+}
+export function craft(g, kind, id) {
+  if (!canCraft(g, kind, id).ok) return false;
+  for (const [m, n] of Object.entries(GEAR[kind][id].cost)) g.mats[m] -= n;
+  g.owned[kind].push(id);
+  return true;
+}
+// 防具を付ける（同じ物を選ぶと外す）
+export function equipArmor(g, id) {
+  if (!g.owned.armor.includes(id)) return false;
+  g.equip.armor = g.equip.armor === id ? null : id;
+  return true;
+}
+// アクセサリーを付ける（2つまで。付けている物を選ぶと外す。3つめは古い方と替える）
+export function equipAcc(g, id) {
+  if (!g.owned.acc.includes(id)) return false;
+  const a = g.equip.acc;
+  if (a.includes(id)) a.splice(a.indexOf(id), 1);
+  else {
+    if (a.length >= 2) a.shift();
+    a.push(id);
+  }
   return true;
 }
 

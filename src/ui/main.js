@@ -9,7 +9,8 @@ import { startSortie, battlePlayer, afterBattle, finishQuest, questOpen, expToNe
 import { loadGame, saveGame, hasSave } from './save.js';
 import { WEAPON_ORDER, TIER_MAX, tierCost, tierOpen, canForge, forge, setStars, tierMul } from '../core/game.js';
 import { SKILL_TREE } from '../data/skills.js';
-import { nextSkill, learnSkill, resetSkills, playerFor, equipWeapon } from '../core/game.js';
+import { nextSkill, learnSkill, resetSkills, playerFor, equipWeapon, canCraft, craft, equipArmor, equipAcc } from '../core/game.js';
+import { ARMOR, ACCS } from '../data/gear.js';
 import { createHammer, hammerInput, hammerAdvance, hammerResult } from '../core/hammer.js';
 import { drawHammer, newHammerView } from './hammer-draw.js';
 import { WEAPONS } from '../data/weapons.js';
@@ -604,6 +605,21 @@ function act(a, btn) {
   else if (a === 'skills') show('skills');
   else if (a === 'log') show('log');
   else if (a === 'equip') show('equip');
+  else if (a.startsWith('c:')) {
+    const [, kind, id] = a.split(':');
+    if (craft(G, kind, id)) {
+      saveGame(G);
+      sfx.anvil(true);
+      renderForge();
+    }
+  } else if (a.startsWith('ea:') || a.startsWith('ec:')) {
+    const id = a.slice(3);
+    if (a[1] === 'a' ? equipArmor(G, id) : equipAcc(G, id)) {
+      saveGame(G);
+      sfx.ok();
+    }
+    renderEquip(a);
+  }
   else if (a.startsWith('eq:')) {
     const [, slot, w] = a.split(':');
     if (equipWeapon(G, Number(slot), w)) {
@@ -780,6 +796,7 @@ function renderBase() {
     <div class="st"><span>HP<b>${s.hp}</b></span><span>攻撃<b>${s.atk}</b></span><span>防御<b>${s.def}</b></span><span>スピード<b>${s.spd}</b></span><span>リード<b>${s.read}</b></span></div>
     ${G.sp ? `<p class="sp">スキルポイント ${G.sp}（スキルで使える）</p>` : ''}
     <h3>武器</h3><ul class="weapons">${weapons}</ul>
+    ${G.equip.armor || G.equip.acc.length ? `<h3>防具・アクセサリー</h3><div class="reward">${[G.equip.armor && ARMOR[G.equip.armor].name, ...G.equip.acc.map((a) => ACCS[a].name)].filter(Boolean).map((n) => `<span class="chip">${n}</span>`).join('')}</div>` : ''}
     <h3>素材</h3><ul class="mats">${mats.length ? mats.map(([id, n]) => `<li>${matName(id)}<b>×${n}</b></li>`).join('') : '<li class="dim">まだない（依頼で集める）</li>'}</ul>`;
   focusFirst($('base-menu'));
 }
@@ -841,9 +858,25 @@ function renderForge() {
     for (let t = x.tier + 1; t <= TIER_MAX; t++)
       if (canForge(G, w, t).ok) html += `<button class="sub" data-act="f:${w}:${t}" data-w="${w}"><b>└ 段${t} に鍛える</b><small>素材を払って打つ</small></button>`;
   }
+  // 作る：素材が足りる物は押せる、足りない物は要る素材だけ見せる
+  const gear = [...Object.entries(ARMOR).map(([id, it]) => ['armor', id, it]), ...Object.entries(ACCS).map(([id, it]) => ['acc', id, it])].filter(
+    ([kind, id, it]) => G.regions.includes(it.region) && !G.owned[kind].includes(id),
+  );
+  if (gear.length) html += '<h3>防具・アクセサリーを作る</h3>';
+  for (const [kind, id, it] of gear) {
+    if (canCraft(G, kind, id).ok) html += `<button data-act="c:${kind}:${id}" data-g="${kind}:${id}"><b>${it.name}</b><small>${kind === 'armor' ? '防具' : 'アクセサリー'}・作る</small></button>`;
+    else html += `<div class="locked" data-g="${kind}:${id}"><b>${it.name}</b><small>${Object.entries(it.cost).map(([m, n]) => `${matName(m)} ${G.mats[m] || 0}/${n}`).join('・')}</small></div>`;
+  }
   $('forge-menu').innerHTML = html;
   focusFirst($('forge-menu'));
   renderForgeDetail(owned[0]);
+}
+function renderGearDetail(target, key) {
+  const [kind, id] = key.split(':');
+  const it = (kind === 'armor' ? ARMOR : ACCS)[id];
+  if (!it) return;
+  $(target).innerHTML = `<h3>${it.name}<small>${kind === 'armor' ? '防具' : 'アクセサリー'}</small></h3><p class="story">${it.text}</p>
+    ${target === 'forge-detail' ? `<h4>作るのに要る素材</h4><div class="reward">${costHtml(it.cost)}</div>` : ''}`;
 }
 function renderForgeDetail(w) {
   const x = w && G.weapons[w];
@@ -861,7 +894,11 @@ function renderForgeDetail(w) {
     <p class="story">打ちの型：${HAMMER_TYPE[w]}。出来栄え ★2 で威力＋3%、★3 で＋6%。打ち直しは無料で、一番良い ★ を残す</p>
     <h4>段</h4><ul class="tiers">${rows}</ul>`;
 }
-$('forge-menu').addEventListener('focusin', (e) => renderForgeDetail(e.target.closest('button')?.dataset.w));
+$('forge-menu').addEventListener('focusin', (e) => {
+  const b = e.target.closest('button');
+  if (b?.dataset.g) renderGearDetail('forge-detail', b.dataset.g);
+  else renderForgeDetail(b?.dataset.w);
+});
 $('forge-menu').addEventListener('pointerover', (e) => e.target.closest('button')?.focus());
 
 const HKEY = { KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right', KeyJ: 'strike', KeyS: 'hold', ArrowDown: 'hold' };
@@ -1061,11 +1098,26 @@ function renderEquip(focus) {
       html += `<button data-act="eq:${slot}:${w}" data-w="${w}" data-k="${slot}:${w}" class="${on ? 'on' : ''}"><b>${on ? '● ' : ''}<span style="color:${WEAPONS[w].color}">${WEAPONS[w].name}</span></b><small>段${G.weapons[w].tier} ${starStr(G.weapons[w].stars)}</small></button>`;
     }
   });
+  if (G.owned.armor.length) {
+    html += '<h3>防具（1つ）</h3>';
+    for (const id of G.owned.armor) {
+      const on = G.equip.armor === id;
+      html += `<button data-act="ea:${id}" data-k="ea:${id}" data-g="armor:${id}" class="${on ? 'on' : ''}"><b>${on ? '● ' : ''}${ARMOR[id].name}</b><small>${on ? 'もう一度で外す' : '付ける'}</small></button>`;
+    }
+  }
+  if (G.owned.acc.length) {
+    html += `<h3>アクセサリー（2つまで・いま ${G.equip.acc.length}）</h3>`;
+    for (const id of G.owned.acc) {
+      const on = G.equip.acc.includes(id);
+      html += `<button data-act="ec:${id}" data-k="ec:${id}" data-g="acc:${id}" class="${on ? 'on' : ''}"><b>${on ? '● ' : ''}${ACCS[id].name}</b><small>${on ? 'もう一度で外す' : G.equip.acc.length >= 2 ? `${ACCS[G.equip.acc[0]].name} と替える` : '付ける'}</small></button>`;
+    }
+  }
   $('equip-menu').innerHTML = html;
   const btn = focus && $('equip-menu').querySelector(`[data-k="${focus}"]`);
   if (btn) btn.focus();
   else focusFirst($('equip-menu'));
-  renderEquipDetail(btn?.dataset.w || G.equip.weapons[0]);
+  if (btn?.dataset.g) renderGearDetail('equip-detail', btn.dataset.g);
+  else renderEquipDetail(btn?.dataset.w || G.equip.weapons[0]);
 }
 function renderEquipDetail(w) {
   const W = WEAPONS[w];
@@ -1083,7 +1135,11 @@ function renderEquipDetail(w) {
     <h4>技<small>武器2 なら U・I・O</small></h4><ul class="techs">${techs}</ul>
     <h4>カットイン</h4><div class="reward">${W.cut.map((c) => `<span class="chip">${c.name} TP${c.tp}</span>`).join('')}</div>`;
 }
-$('equip-menu').addEventListener('focusin', (e) => renderEquipDetail(e.target.closest('button')?.dataset.w));
+$('equip-menu').addEventListener('focusin', (e) => {
+  const b = e.target.closest('button');
+  if (b?.dataset.g) renderGearDetail('equip-detail', b.dataset.g);
+  else renderEquipDetail(b?.dataset.w);
+});
 $('equip-menu').addEventListener('pointerover', (e) => e.target.closest('button')?.focus());
 
 show('title');
