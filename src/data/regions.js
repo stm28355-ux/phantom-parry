@@ -9,6 +9,7 @@ export const REGIONS = [
     dream: '子守唄の森',
     material: 'lull_wool',
     bossMat: 'lull_score', // 地域のボスの素材（武器の段）
+    unlock: 'lance', // 地域のボスを倒すと開く武器
     color: '#9d7bff',
     quests: [
       {

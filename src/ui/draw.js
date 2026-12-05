@@ -616,7 +616,7 @@ function sparkle(g, x, y, r, c) {
 }
 
 // 技の印（技の箱に、キーの文字と一緒に）
-const TECH_GLYPH = { slash: 'arc', slash2: 'arc2', crossedge: 'x', rise: 'up', pierce: 'line', arrow: 'arrow', pinning: 'pin', twin: 'twin', charge: 'orb' };
+const TECH_GLYPH = { slash: 'arc', slash2: 'arc2', crossedge: 'x', rise: 'up', pierce: 'line', arrow: 'arrow', pinning: 'pin', twin: 'twin', charge: 'orb', poke: 'line', poke2: 'twin', reap: 'arc2', skewer: 'pin', swing: 'up', vault: 'arc', lunge: 'line' };
 export function techGlyph(g, id, x, y, r, c) {
   const k = TECH_GLYPH[id] || 'arc';
   g.save();
@@ -954,6 +954,21 @@ export function drawPlayer(g, st, t, V, guarding) {
       g.moveTo(cx + 40 * Math.cos(c0 * Math.PI), 40 * Math.sin(c0 * Math.PI));
       g.lineTo(cx + 40 * Math.cos((c0 + 0.84) * Math.PI), 40 * Math.sin((c0 + 0.84) * Math.PI));
       g.stroke();
+    } else if (w === 'lance') {
+      g.strokeStyle = WEAPONS.lance.color;
+      g.lineWidth = 5;
+      g.lineCap = 'round';
+      g.beginPath();
+      g.moveTo(-side * 6, 50);
+      g.lineTo(side * 18, -62);
+      g.stroke();
+      g.fillStyle = '#ffffff';
+      g.beginPath();
+      g.moveTo(side * 18 + side * 4, -82);
+      g.lineTo(side * 18 - 7, -58);
+      g.lineTo(side * 18 + 9, -58);
+      g.closePath();
+      g.fill();
     } else {
       g.strokeStyle = WEAPONS.blade.color;
       g.lineWidth = 6;
@@ -1269,7 +1284,14 @@ export function drawRightHud(g, st, t) {
     g.lineCap = 'round';
     g.beginPath();
     if (w === 'bow') g.arc(6, 0, 16, 0.6 * Math.PI, 1.4 * Math.PI);
-    else {
+    else if (w === 'lance') {
+      g.moveTo(-12, 16);
+      g.lineTo(12, -16);
+      g.moveTo(12, -16);
+      g.lineTo(3, -14);
+      g.moveTo(12, -16);
+      g.lineTo(10, -7);
+    } else {
       g.moveTo(-10, 14);
       g.lineTo(10, -16);
     }

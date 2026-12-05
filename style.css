@@ -146,3 +146,9 @@ legend { padding: 0 8px; font-weight: 800; color: #ffe9a8; }
 .arts li { display: grid; grid-template-columns: 24px 170px 150px 1fr; align-items: center; gap: 8px; padding: 9px 6px; border-bottom: 1px solid rgba(200,180,255,0.12); font-size: 16px; }
 .arts li > span:last-child { color: #cfc4ff; font-size: 14px; }
 .st b.small { font-size: 15px; }
+
+/* 装備 */
+.menu button.on { border-color: rgba(255,209,102,0.6); }
+.techs li { display: grid; grid-template-columns: 30px 150px 1fr; align-items: center; gap: 8px; padding: 8px 6px; border-bottom: 1px solid rgba(200,180,255,0.12); font-size: 16px; }
+.techs li b { color: #ffe9a8; }
+.techs li small { color: #cfc4ff; font-size: 13px; }

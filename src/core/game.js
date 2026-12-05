@@ -214,8 +214,12 @@ export function finishQuest(g, s) {
   rec.cleared++;
   g.quests[quest.id] = rec;
   out.levelUps = addExp(g, out.exp);
-  // 地域の最後の依頼（ボス）で次の地域が開く
+  // 地域の最後の依頼（ボス）で次の地域と武器が開く
   const last = region.quests[region.quests.length - 1];
+  if (quest.id === last.id && region.unlock && !g.weapons[region.unlock]) {
+    g.weapons[region.unlock] = { tier: 1, stars: 1 };
+    out.newWeapon = region.unlock;
+  }
   if (quest.id === last.id) {
     const next = REGIONS.find((r) => r.id === region.id + 1);
     if (next && !g.regions.includes(next.id)) {
@@ -224,6 +228,17 @@ export function finishQuest(g, s) {
     }
   }
   return out;
+}
+
+// 武器の付け替え（武器1＝J・K・L、武器2＝U・I・O）。同じ武器を選ぶと入れ替える
+export function equipWeapon(g, slot, w) {
+  if (!g.weapons[w]) return false;
+  const e = g.equip.weapons;
+  const other = e.indexOf(w);
+  if (other === slot) return false;
+  if (other >= 0) e[other] = e[slot];
+  e[slot] = w;
+  return true;
 }
 
 // 依頼を受けられるか：地域が開いていて、前の依頼をクリアしている

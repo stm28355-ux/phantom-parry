@@ -37,6 +37,24 @@ export const WEAPONS = {
       { name: 'ヘビーアロー', pow: 2.0, brk: 18, tp: 40 },
     ],
   },
+  lance: {
+    name: 'ランス', range: 'mid', maxChain: 3, color: '#cfe0ff',
+    base: ['poke', 'swing', 'lunge'],
+    techs: {
+      poke: { name: 'ポーク', hitAt: [140], pow: [0.9], link: 420, dur: 580, brk: 0, branch: { 0: 'poke2', 1: 'reap' } },
+      poke2: { name: 'ダブルポーク', hitAt: [120, 240], pow: [0.6, 0.6], link: 480, dur: 640, brk: 0, branch: { 2: 'skewer' } },
+      reap: { name: 'なぎ払い', hitAt: [180], pow: [1.3], link: 500, dur: 680, brk: 6, branch: {} },
+      skewer: { name: 'スキュワー', hitAt: [260], pow: [1.9], link: null, dur: 820, brk: 10, branch: {} },
+      swing: { name: 'ハイスイング', hitAt: [200], pow: [1.2], link: 460, dur: 640, brk: 0, branch: { 0: 'vault' } },
+      vault: { name: 'ボルト', hitAt: [300], pow: [1.5], link: 500, dur: 760, brk: 8, branch: {} },
+      lunge: { name: 'ランジ', hitAt: [240], pow: [1.7], link: null, dur: 780, brk: 8, branch: {} },
+    },
+    cut: [
+      { name: 'ストップスラスト', pow: 1.1, brk: 10, tp: 20 },
+      { name: 'ポールヴォルト', pow: 1.5, brk: 14, tp: 30 },
+      { name: 'スパイラル', pow: 2.1, brk: 20, tp: 40 },
+    ],
+  },
 };
 
 // フィナーレ（大技）。TP 100、自分の番に1回。

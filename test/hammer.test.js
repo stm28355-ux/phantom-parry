@@ -70,7 +70,7 @@ test('鍛える：段は地域のボスで開き、素材を払う。打ち直�
   for (let i = 0; i < s.battles.length; i++) afterBattle(s, { result: 'win', hpLeft: 100, stats: { hit: 0, parry: 3 }, ms: 1000 });
   finishQuest(g, s);
   assert.ok(canForge(g, 'blade', 2).ok, JSON.stringify(canForge(g, 'blade', 2)));
-  assert.equal(canForge(g, 'lance', 2).why, 'まだない武器');
+  assert.equal(canForge(g, 'axe', 2).why, 'まだない武器');
   const wool = g.mats.lull_wool;
   assert.ok(forge(g, 'blade', 2));
   assert.equal(g.mats.lull_wool, wool - 8);

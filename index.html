@@ -72,6 +72,7 @@
       <div class="menu" id="base-menu">
         <button data-act="board"><b>クエストボード</b><small>依頼を受けて出撃</small></button>
         <button data-act="forge"><b>フォージ</b><small>武器を鍛える・打ち直す</small></button>
+        <button data-act="equip"><b>装備</b><small>武器を2つ選ぶ</small></button>
         <button data-act="skills"><b>スキル</b><small>4方向の育ち・振り直しは無料</small></button>
         <button data-act="log"><b>ナイトメアログ</b><small>会った悪夢とアーツ・選んで練習</small></button>
         <button data-act="dummy"><b>トレーニング</b><small>全部の種類の攻撃を試す・ずれ合わせ</small></button>
@@ -117,6 +118,15 @@
       <div class="card" id="log-detail"></div>
     </div>
     <p class="hint"><kbd>W</kbd><kbd>S</kbd> 選ぶ　<kbd>J</kbd> 練習　<kbd>K</kbd> もどる</p>
+  </section>
+
+  <section id="equip" class="screen hidden">
+    <header class="place"><h2>装備</h2><p>武器を2つ付ける。同じ武器を選ぶと入れ替わる</p></header>
+    <div class="base-body">
+      <div class="menu" id="equip-menu"></div>
+      <div class="card" id="equip-detail"></div>
+    </div>
+    <p class="hint"><kbd>W</kbd><kbd>S</kbd> 選ぶ　<kbd>J</kbd> 付ける　<kbd>K</kbd> もどる</p>
   </section>
 
   <section id="hres" class="screen overlay hidden">

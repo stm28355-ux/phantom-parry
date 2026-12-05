@@ -110,3 +110,18 @@ test('スキルは全部は取れない（レベル上限のポイントより�
   const total = SKILL_TREE.reduce((a, d) => a + d.nodes.reduce((b, n) => b + n.cost, 0), 0);
   assert.ok(total > LEVEL_CAP - 1);
 });
+
+test('地域のボスでランスが開き、装備で付け替えられる', async () => {
+  const { equipWeapon } = await import('../src/core/game.js');
+  const g = newGame();
+  const s = startSortie(g, 'r1q5');
+  for (let i = 0; i < s.battles.length; i++) afterBattle(s, { result: 'win', hpLeft: 100, stats: {}, ms: 1000 });
+  const out = finishQuest(g, s);
+  assert.equal(out.newWeapon, 'lance');
+  assert.ok(equipWeapon(g, 0, 'lance'));
+  assert.deepEqual(g.equip.weapons, ['lance', 'blade']);
+  assert.ok(equipWeapon(g, 1, 'lance'), '同じ武器は入れ替わる');
+  assert.deepEqual(g.equip.weapons, ['blade', 'lance']);
+  const r = runBattle({ enemy: 'slumberwolf', profile: 'normal', seed: 2, player: playerFor(g) });
+  assert.equal(r.result, 'win');
+});

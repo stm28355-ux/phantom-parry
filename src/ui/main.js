@@ -9,7 +9,7 @@ import { startSortie, battlePlayer, afterBattle, finishQuest, questOpen, expToNe
 import { loadGame, saveGame, hasSave } from './save.js';
 import { WEAPON_ORDER, TIER_MAX, tierCost, tierOpen, canForge, forge, setStars, tierMul } from '../core/game.js';
 import { SKILL_TREE } from '../data/skills.js';
-import { nextSkill, learnSkill, resetSkills, playerFor } from '../core/game.js';
+import { nextSkill, learnSkill, resetSkills, playerFor, equipWeapon } from '../core/game.js';
 import { createHammer, hammerInput, hammerAdvance, hammerResult } from '../core/hammer.js';
 import { drawHammer, newHammerView } from './hammer-draw.js';
 import { WEAPONS } from '../data/weapons.js';
@@ -47,7 +47,7 @@ let G = null; // 冒険の記録
 let SORTIE = null; // いまの出撃
 let HM = null; // いまの打ち
 let settingsFrom = 'title';
-const SCREENS = ['title', 'settings', 'pause', 'result', 'base', 'board', 'forge', 'hres', 'skills', 'log'];
+const SCREENS = ['title', 'settings', 'pause', 'result', 'base', 'board', 'forge', 'hres', 'skills', 'log', 'equip'];
 function show(name) {
   if (name === 'settings' && screen !== 'settings' && screen !== 'battle') settingsFrom = screen;
   screen = name;
@@ -62,6 +62,7 @@ function show(name) {
   if (name === 'forge') renderForge();
   if (name === 'skills') renderSkills();
   if (name === 'log') renderLog();
+  if (name === 'equip') renderEquip();
 }
 function focusFirst(menu) {
   const b = menu.querySelector('button');
@@ -284,7 +285,7 @@ function handleEvents(bt) {
       case 'techHit':
         V.enemyFlash = ev.t;
         sfx.techHit(ev.dmg >= 25);
-        if (ev.w === 'blade' || !ev.w) V.slashes.push({ t0: ev.t, ang: ((ev.t * 7) % 3) - 1.5, color: ev.w ? WEAPONS.blade.color : '#ffd166' });
+        if (ev.w !== 'bow') V.slashes.push({ t0: ev.t, ang: ev.w === 'lance' ? 0.1 : ((ev.t * 7) % 3) - 1.5, color: ev.w ? WEAPONS[ev.w].color : '#ffd166' });
         V.popN = (V.popN || 0) + 1;
         pop(String(ev.dmg), 640 + ((V.popN % 5) - 2) * 36, ENEMY_Y + ((V.popN % 2) * 14), st.enemy.broken ? '#ffb347' : '#ffffff', ev.w ? 26 : 40);
         shake(ev.t, ev.w ? 2 : 10, 140);
@@ -347,7 +348,7 @@ function frame(now) {
     frameHammer(now);
     return;
   }
-  if (!B || ['title', 'settings', 'base', 'board', 'forge', 'skills', 'log'].includes(screen)) {
+  if (!B || ['title', 'settings', 'base', 'board', 'forge', 'skills', 'log', 'equip'].includes(screen)) {
     drawBackground(g, now, 1200);
     drawVignette(g);
     return;
@@ -563,7 +564,7 @@ function menuKey(e) {
     e.preventDefault();
     if (screen === 'pause') resume();
     else if (screen === 'result' && (!B?.sortie || B.next === 'clear' || !SORTIE)) quitBattle();
-    else if (screen === 'board' || screen === 'forge' || screen === 'skills' || screen === 'log') {
+    else if (screen === 'board' || screen === 'forge' || screen === 'skills' || screen === 'log' || screen === 'equip') {
       sfx.menu();
       show('base');
     } else if (screen === 'hres') {
@@ -602,6 +603,15 @@ function act(a, btn) {
   } else if (a === 'hagain') startHammer(HM.w, HM.tier);
   else if (a === 'skills') show('skills');
   else if (a === 'log') show('log');
+  else if (a === 'equip') show('equip');
+  else if (a.startsWith('eq:')) {
+    const [, slot, w] = a.split(':');
+    if (equipWeapon(G, Number(slot), w)) {
+      saveGame(G);
+      sfx.ok();
+    }
+    renderEquip(`${slot}:${w}`);
+  }
   else if (a.startsWith('p:')) {
     const [, eid, art] = a.split(':');
     startPractice(eid, art);
@@ -753,6 +763,7 @@ function rewardHtml(out, { quest }) {
   if (out.levelUps) chips.push(`<span class="chip gold">レベル ${G.level}！</span>`);
   for (const [id, n] of Object.entries(out.mats)) chips.push(`<span class="chip">${matName(id)} ×${n}</span>`);
   for (const k of out.newMedals) chips.push(`<span class="chip gold">◆ ${MEDAL_TEXT(quest.medals[k])}</span>`);
+  if (out.newWeapon) chips.push(`<span class="chip gold">新しい武器 ${WEAPONS[out.newWeapon].name}（装備で付ける）</span>`);
   if (out.newRegion) chips.push(`<span class="chip gold">${REGIONS.find((r) => r.id === out.newRegion).name} が開いた</span>`);
   return `<div class="reward">${chips.join('')}</div>`;
 }
@@ -1035,5 +1046,44 @@ function startPractice(eid, art) {
   const def = { ...e, hp: 9999, training: true, phases: [{ hpBelow: 1, rotation: list }] };
   startBattle(eid, 'log', { def });
 }
+
+// ── 装備（武器2つ） ──
+const RANGE_TEXT = { near: 'ニア（近い敵に強い）', mid: 'ミドル', far: 'ファー（遠い敵に強い）' };
+const WEAPON_TEXT = { blade: '速い。リンクが多い', bow: 'TP がたまりやすい', lance: '派生が多い', axe: '重い。ブレイクが大きい', wand: 'カットインが強い。回復の技' };
+function renderEquip(focus) {
+  if (!G) G = loadGame();
+  const owned = WEAPON_ORDER.filter((w) => G.weapons[w]);
+  let html = '';
+  ['武器1（J・K・L）', '武器2（U・I・O）'].forEach((label, slot) => {
+    html += `<h3>${label}</h3>`;
+    for (const w of owned) {
+      const on = G.equip.weapons[slot] === w;
+      html += `<button data-act="eq:${slot}:${w}" data-w="${w}" data-k="${slot}:${w}" class="${on ? 'on' : ''}"><b>${on ? '● ' : ''}<span style="color:${WEAPONS[w].color}">${WEAPONS[w].name}</span></b><small>段${G.weapons[w].tier} ${starStr(G.weapons[w].stars)}</small></button>`;
+    }
+  });
+  $('equip-menu').innerHTML = html;
+  const btn = focus && $('equip-menu').querySelector(`[data-k="${focus}"]`);
+  if (btn) btn.focus();
+  else focusFirst($('equip-menu'));
+  renderEquipDetail(btn?.dataset.w || G.equip.weapons[0]);
+}
+function renderEquipDetail(w) {
+  const W = WEAPONS[w];
+  if (!W) return;
+  const x = G.weapons[w];
+  const techs = W.base
+    .map((id, k) => {
+      const T = W.techs[id];
+      const br = Object.entries(T.branch || {}).map(([kk, n]) => `→ ${'JKL'[kk]} で ${W.techs[n].name}`).join('　');
+      return `<li><b>${'JKL'[k]}</b><span>${T.name}${T.link == null ? '（締め）' : ''}</span><small>${br}</small></li>`;
+    })
+    .join('');
+  $('equip-detail').innerHTML = `<h3 style="color:${W.color}">${W.name}<small>段${x.tier} ${starStr(x.stars)}　威力 ×${tierMul(x.tier, x.stars).toFixed(2)}</small></h3>
+    <p class="story">${WEAPON_TEXT[w]}。得意の距離 ${RANGE_TEXT[W.range]}、コンボ ${W.maxChain}段</p>
+    <h4>技<small>武器2 なら U・I・O</small></h4><ul class="techs">${techs}</ul>
+    <h4>カットイン</h4><div class="reward">${W.cut.map((c) => `<span class="chip">${c.name} TP${c.tp}</span>`).join('')}</div>`;
+}
+$('equip-menu').addEventListener('focusin', (e) => renderEquipDetail(e.target.closest('button')?.dataset.w));
+$('equip-menu').addEventListener('pointerover', (e) => e.target.closest('button')?.focus());
 
 show('title');
