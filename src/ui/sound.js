@@ -187,6 +187,11 @@ export const sfx = {
     tone({ f: good ? 2637 : 1760, type: 'sine', dur: 0.25, vol: 0.06 });
     noise({ dur: 0.05, vol: 0.25, f: 3500, q: 1.5 });
   },
+  // 船の揺れ：ざぶん
+  sway() {
+    noise({ dur: 0.6, vol: 0.22, f: 500, f2: 200, q: 0.5, type: 'lowpass' });
+    tone({ f: 180, f2: 120, type: 'sine', dur: 0.4, vol: 0.08 });
+  },
   // 焼き入れ：じゅっ
   quench() {
     noise({ dur: 0.5, vol: 0.2, f: 4000, f2: 1500, q: 0.6, type: 'highpass' });

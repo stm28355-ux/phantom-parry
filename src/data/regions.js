@@ -49,6 +49,42 @@ export const REGIONS = [
       },
     ],
   },
+  {
+    id: 2,
+    name: 'ドロウンハーバー',
+    dream: '沈む港',
+    material: 'tide_salt',
+    bossMat: 'captain_compass',
+    unlock: 'axe',
+    color: '#5fc8e0',
+    quests: [
+      {
+        id: 'r2q1', name: '沈んだ桟橋', text: '港の夢が少しずつ沈んでいる。桟橋のうなぎが波を起こしているらしい。',
+        battles: ['drowncrab', 'bubblefish', 'drowncrab', 'tideeel'],
+        medals: [{ kind: 'nohit' }, { kind: 'parry', n: 5 }, { kind: 'time', sec: 270 }],
+      },
+      {
+        id: 'r2q2', name: 'ゆれる灯台', text: '灯台のまわりの船が揺れて、まっすぐ立っていられない。ブイの騎士が番をしている。',
+        battles: ['bubblefish', 'anchorghost', 'bubblefish', 'buoyknight'],
+        medals: [{ kind: 'nohit' }, { kind: 'parry', n: 6 }, { kind: 'time', sec: 300 }],
+      },
+      {
+        id: 'r2q3', name: '渦の入り江', text: '入り江の渦の中心で、うなぎが荒ぶっている。',
+        battles: ['anchorghost', 'drowncrab', 'tideeel_x'],
+        medals: [{ kind: 'nohit' }, { kind: 'parry', n: 6 }, { kind: 'time', sec: 300 }],
+      },
+      {
+        id: 'r2q4', name: '霧の防波堤', text: '霧の向こうから、荒ぶる騎士の鐘が聞こえる。',
+        battles: ['drowncrab', 'anchorghost', 'bubblefish', 'buoyknight_x'],
+        medals: [{ kind: 'nohit' }, { kind: 'parry', n: 7 }, { kind: 'time', sec: 330 }],
+      },
+      {
+        id: 'r2q5', name: '幽霊船の船長', text: '港を沈めていたのは、帰る港を忘れた幽霊船の船長だった。',
+        battles: ['bubblefish', 'anchorghost', 'drowncrab', 'ghostcaptain'],
+        medals: [{ kind: 'nohit' }, { kind: 'parry', n: 7 }, { kind: 'time', sec: 360 }],
+      },
+    ],
+  },
 ];
 
 // 素材の名前（画面に出す）
@@ -57,6 +93,10 @@ export const MATERIALS = {
   owl_feather: { name: 'しじまの羽', region: 1 },
   wolf_fang: { name: 'あくびの牙', region: 1 },
   lull_score: { name: '子守唄の譜', region: 1 },
+  tide_salt: { name: '潮の結晶', region: 2 },
+  eel_scale: { name: 'うねりの鱗', region: 2 },
+  buoy_bell: { name: 'ブイの鐘', region: 2 },
+  captain_compass: { name: '船長の羅針盤', region: 2 },
 };
 
 // 敵を倒したときの素材（運なし：決まった物が決まった数）
@@ -69,6 +109,14 @@ export const DROPS = {
   hushowl_x: { owl_feather: 2 },
   slumberwolf_x: { wolf_fang: 2 },
   hummingwitch: { lull_score: 2 },
+  drowncrab: { tide_salt: 2 },
+  bubblefish: { tide_salt: 2 },
+  anchorghost: { tide_salt: 2 },
+  tideeel: { eel_scale: 1 },
+  buoyknight: { buoy_bell: 1 },
+  tideeel_x: { eel_scale: 2 },
+  buoyknight_x: { buoy_bell: 2 },
+  ghostcaptain: { captain_compass: 2 },
 };
 
 export function findQuest(id) {

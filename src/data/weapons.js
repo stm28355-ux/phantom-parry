@@ -55,6 +55,23 @@ export const WEAPONS = {
       { name: 'スパイラル', pow: 2.1, brk: 20, tp: 40 },
     ],
   },
+  axe: {
+    name: 'アックス', range: 'near', maxChain: 2, color: '#ff8f6b',
+    base: ['chop', 'cleave', 'quake'],
+    techs: {
+      chop: { name: 'チョップ', hitAt: [220], pow: [1.4], link: 520, dur: 760, brk: 4, branch: { 0: 'chop2', 2: 'crush' } },
+      chop2: { name: 'ダブルチョップ', hitAt: [200, 380], pow: [1.0, 1.0], link: null, dur: 760, brk: 8, branch: {} },
+      crush: { name: 'クラッシュ', hitAt: [320], pow: [2.3], link: null, dur: 900, brk: 18, branch: {} },
+      cleave: { name: 'クリーヴ', hitAt: [260], pow: [1.6], link: 560, dur: 800, brk: 10, branch: { 1: 'whirl' } },
+      whirl: { name: 'ワールウィンド', hitAt: [200, 400, 600], pow: [0.8, 0.8, 0.8], link: null, dur: 900, brk: 14, branch: {} },
+      quake: { name: 'クエイク', hitAt: [400], pow: [2.0], link: null, dur: 900, brk: 16, branch: {} },
+    },
+    cut: [
+      { name: 'ヘヴィカウンター', pow: 1.4, brk: 16, tp: 20 },
+      { name: 'グラウンドスマッシュ', pow: 1.9, brk: 24, tp: 30 },
+      { name: 'ギガントクラッシュ', pow: 2.6, brk: 32, tp: 40 },
+    ],
+  },
 };
 
 // フィナーレ（大技）。TP 100、自分の番に1回。

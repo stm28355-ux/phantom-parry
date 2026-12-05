@@ -265,6 +265,10 @@ function handleEvents(bt) {
       case 'move':
         sfx.move();
         break;
+      case 'sway':
+        sfx.sway();
+        pop(ev.pushed ? '流された！' : '揺れ', laneX(ev.lane), PLAYER_Y - 90, '#7fd6ff', 22, 800, ev.t);
+        break;
       case 'jump':
         sfx.jump();
         break;
@@ -379,7 +383,21 @@ function frame(now) {
   const sp = shadowPlayer(bt);
   const guarding = sp.guard && !airAt(sp, bt);
   V.skip = B.skip;
+  // 船の揺れ：溜めの始めから傾き、流れたあと戻る
+  let tilt = 0;
+  if (st.turn?.kind === 'enemy')
+    for (const a of st.turn.arts) {
+      if (!a.sway) continue;
+      if (bt >= a.start && bt < a.swayAt) tilt = a.sway * 0.035 * Math.min(1, (bt - a.start) / Math.max(1, a.swayAt - a.start));
+      else if (bt >= a.swayAt && bt < a.swayAt + 500) tilt = a.sway * 0.035 * (1 - (bt - a.swayAt) / 500);
+    }
+  if (tilt) {
+    g.translate(640, 620);
+    g.rotate(tilt);
+    g.translate(-640, -620);
+  }
   drawBattle(g, st, bt, V, { training: B.training, guarding });
+  if (tilt) g.setTransform(ratio, 0, 0, ratio, 0, 0);
   if (!B.usedTech && st.turn?.kind === 'player') {
     g.font = font(17);
     g.textAlign = 'center';

@@ -102,7 +102,7 @@ export function makeBot(profile, seed = 1) {
   }
 
   // 自分の番：その場その場で押す（技が終わったら次、つなぎ目が来たらリンク）
-  const SEQ = { blade: [0, 0, 1, 2], bow: [0, 2, 2], lance: [0, 0, 2] };
+  const SEQ = { blade: [0, 0, 1, 2], bow: [0, 2, 2], lance: [0, 0, 2], axe: [0, 2] };
   let linkTok = null;
   function playerThink(st, now) {
     const tr = st.turn;

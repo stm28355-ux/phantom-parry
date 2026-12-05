@@ -12,6 +12,14 @@ export const ARMOR = {
     name: 'しじまの胸当て', region: 1, weight: 'heavy', text: 'HP＋20・ディフェンス＋3・スピード−3・ガードで受ける量 −4%（重い）',
     mod: { hp: 20, def: 3, spd: -3, tune: { guardMul: -0.04 } }, cost: { lull_wool: 6, owl_feather: 2 },
   },
+  tide_coat: {
+    name: '潮風のコート', region: 2, weight: 'light', text: 'HP＋16・スピード＋7・ディフェンス＋1（軽い）',
+    mod: { hp: 16, spd: 7, def: 1 }, cost: { tide_salt: 6, eel_scale: 1 },
+  },
+  eel_mail: {
+    name: 'うろこの鎧', region: 2, weight: 'heavy', text: 'HP＋34・ディフェンス＋5・スピード−4・ガードで受ける量 −6%（重い）',
+    mod: { hp: 34, def: 5, spd: -4, tune: { guardMul: -0.06 } }, cost: { tide_salt: 6, eel_scale: 2 },
+  },
 };
 
 export const ACCS = {
@@ -30,5 +38,21 @@ export const ACCS = {
   thorn_ring: {
     name: 'いばらの指輪', region: 1, text: 'アタック＋4、そのかわりリード−1',
     mod: { atk: 4, read: -1 }, cost: { wolf_fang: 2, lull_score: 1 },
+  },
+  anchor: {
+    name: 'いかりのお守り', region: 2, text: 'パリィのブレイク ＋10',
+    mod: { tune: { parryBrk: 10 } }, cost: { tide_salt: 4, buoy_bell: 1 },
+  },
+  shell_ear: {
+    name: '貝の耳飾り', region: 2, text: 'リンクの幅 前後 ＋20ms',
+    mod: { tune: { linkHalf: 20 } }, cost: { tide_salt: 4, buoy_bell: 1 },
+  },
+  lantern: {
+    name: '船灯', region: 2, text: 'カットインの TP −25%',
+    mod: { tune: { cutTpMul: -0.25 } }, cost: { buoy_bell: 2 },
+  },
+  undertow: {
+    name: '引き潮の鎖', region: 2, text: 'カウンターの威力 コンボ1つごと ＋0.15、そのかわりパリィの幅 前後 −10ms',
+    mod: { tune: { counterPer: 0.15, parryEarly: -10, parryLate: -10 } }, cost: { buoy_bell: 2, captain_compass: 1 },
   },
 };

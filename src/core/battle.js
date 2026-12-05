@@ -217,6 +217,18 @@ function applyInput(st, inp) {
 function runEvent(st, ev) {
   const d = ev.d;
   switch (ev.kind) {
+    case 'sway': {
+      const p = st.player;
+      const cur = laneAt(p, ev.t);
+      const nl = clamp(cur + d.art.sway, 0, 2);
+      const pushed = !airAt(p, ev.t) && nl !== cur;
+      if (pushed) {
+        pushSorted(p.moves, { t: ev.t, lane: nl, forced: true });
+        releaseGuard(p, ev.t);
+      }
+      emit(st, { type: 'sway', dir: d.art.sway, pushed, lane: pushed ? nl : cur });
+      return;
+    }
     case 'release':
       emit(st, { type: 'release', art: d.art.id, kind: d.art.kind });
       return;
@@ -293,6 +305,7 @@ export function planChain(st, t0, commit) {
     const entry = normEntry(P.rotation[rot % P.rotation.length]);
     // まどろみ：決まった番目のアーツは、札が眠って（伏せて）始まるまで見えない
     const sleep = !!e.def.drowse && rot % e.def.drowse.every === e.def.drowse.every - 1;
+    const sway = e.def.sway && rot % e.def.sway.every === e.def.sway.every - 1 ? (Math.floor(rot / e.def.sway.every) % 2 ? 1 : -1) : 0;
     rot++;
     const A = ARTS[entry.art];
     const windup = entry.windup ?? A.windup;
@@ -317,6 +330,8 @@ export function planChain(st, t0, commit) {
       kind: A.kind,
       kinds: [...new Set(hits.map((h) => h.kind))],
       sleep,
+      sway,
+      swayAt: sway ? release - 450 : null,
       start: cursor,
       windup,
       release,
@@ -346,6 +361,7 @@ function startEnemyTurn(st, t0, first = false) {
   st.stats.turns++;
   const late = Math.max(st.tune.stepLate, st.tune.parryLate);
   for (const a of plan.arts) {
+    if (a.sway) schedule(st, a.swayAt, 'sway', { art: a });
     schedule(st, a.release, 'release', { art: a });
     for (const h of a.hits) {
       schedule(st, h.launch, 'launch', { art: a, hit: h });
@@ -645,6 +661,7 @@ export function omen(st) {
     name: a.name,
     kind: a.kind,
     kinds: a.kinds || [a.kind],
+    sway: a.sway || 0,
     face: i >= read ? 'veil' : a.sleep && !(st.turn?.kind === 'enemy' && st.t >= a.start) ? 'sleep' : st.seen.has(a.id) ? 'known' : 'unknown',
     gap: a.gapFrom != null,
     now: st.turn?.kind === 'enemy' && st.t >= a.start,
