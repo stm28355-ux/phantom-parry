@@ -31,7 +31,7 @@ export function createBattle(opts = {}) {
     stats: { just: 0, step: 0, parry: 0, guard: 0, hit: 0, cut: 0, link: 0, linkMiss: 0, dmgTaken: 0, dmgDealt: 0, turns: 0, maxCombo: 0, breaks: 0 },
     player: {
       maxHp: pl.hp ?? 120,
-      hp: pl.hp ?? 120,
+      hp: Math.min(pl.hpNow ?? pl.hp ?? 120, pl.hp ?? 120),
       atk: pl.atk ?? 10,
       def: pl.def ?? 4,
       spd: pl.spd ?? 10,

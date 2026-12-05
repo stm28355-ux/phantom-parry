@@ -1,0 +1,198 @@
+// 冒険の土台（純粋な関数）：持ち物と育ち、出撃の流れ、報酬。画面・ボット・テストが同じ計算を使う。
+// 運はない：素材は決まった物が決まった数、経験も決まった数。
+
+import { ENEMIES } from '../data/enemies.js';
+import { REGIONS, DROPS, findQuest } from '../data/regions.js';
+
+export const SAVE_VERSION = 1;
+export const LEVEL_CAP = 40;
+
+export function newGame() {
+  return {
+    v: SAVE_VERSION,
+    level: 1,
+    exp: 0,
+    sp: 0,
+    mats: {},
+    weapons: { bow: { tier: 1, stars: 1 }, blade: { tier: 1, stars: 1 } },
+    equip: { weapons: ['bow', 'blade'], armor: null, acc: [] },
+    owned: { armor: [], acc: [] },
+    skills: {},
+    quests: {},
+    seen: [],
+    regions: [1],
+  };
+}
+
+// 古いセーブや壊れたセーブを、今の形にそろえる
+export function migrate(raw) {
+  const g = newGame();
+  if (!raw || typeof raw !== 'object') return g;
+  return {
+    ...g,
+    ...raw,
+    v: SAVE_VERSION,
+    weapons: { ...g.weapons, ...(raw.weapons || {}) },
+    equip: { ...g.equip, ...(raw.equip || {}) },
+    owned: { ...g.owned, ...(raw.owned || {}) },
+    mats: { ...(raw.mats || {}) },
+    quests: { ...(raw.quests || {}) },
+    seen: Array.isArray(raw.seen) ? raw.seen : [],
+    regions: Array.isArray(raw.regions) && raw.regions.length ? raw.regions : [1],
+  };
+}
+
+// ── レベル ──
+export function expToNext(level) {
+  return 30 + 20 * (level - 1);
+}
+export function levelStats(level) {
+  return { hp: 120 + 8 * (level - 1), atk: 10 + (level - 1), def: 4 + Math.floor((level - 1) / 2), spd: 10 };
+}
+export function addExp(g, n) {
+  g.exp += n;
+  let ups = 0;
+  while (g.level < LEVEL_CAP && g.exp >= expToNext(g.level)) {
+    g.exp -= expToNext(g.level);
+    g.level++;
+    g.sp++;
+    ups++;
+  }
+  if (g.level >= LEVEL_CAP) g.exp = 0;
+  return ups;
+}
+
+// ── 武器の段と出来栄え ──
+// 段で威力が上がる（段1＝1.0、段ごとに＋18%）。出来栄え ★1〜3 で ＋0・＋3・＋6%
+export function tierMul(tier, stars = 1) {
+  return (1 + 0.18 * (tier - 1)) * (1 + 0.03 * (stars - 1));
+}
+
+// 戦いの自分（createBattle の player）
+export function playerFor(g) {
+  const s = levelStats(g.level);
+  const tm = {};
+  for (const [w, x] of Object.entries(g.weapons)) tm[w] = tierMul(x.tier, x.stars);
+  return { hp: s.hp, atk: s.atk, def: s.def, spd: s.spd, read: 2, weapons: g.equip.weapons.slice(), tierMul: tm, tp: 0 };
+}
+
+// ── 出撃 ──
+// 雑魚2〜3戦→強敵。HP は持ち越す。雑魚の後に最大の3割回復、強敵の前で全快。
+// 負けたら、その戦いの前から（強敵なら全快で）すぐ再挑戦。
+export function startSortie(g, questId, { eliteOnly = false } = {}) {
+  const f = findQuest(questId);
+  if (!f) throw new Error('no quest ' + questId);
+  const all = f.quest.battles;
+  const battles = eliteOnly && g.quests[questId]?.cleared ? all.slice(-1) : all.slice();
+  const maxHp = playerFor(g).hp;
+  return {
+    questId,
+    regionId: f.region.id,
+    battles,
+    i: 0,
+    maxHp,
+    hp: maxHp,
+    hpBefore: maxHp,
+    log: [],
+    done: false,
+    result: null,
+  };
+}
+export function isElite(enemyId) {
+  return ENEMIES[enemyId]?.rank !== 'minion';
+}
+// いまの戦いで使う HP（強敵の前は全快）
+export function hpForBattle(s) {
+  return isElite(s.battles[s.i]) ? s.maxHp : s.hp;
+}
+
+// いまの戦いの自分（持ち越した HP で始める）
+export function battlePlayer(g, s) {
+  return { ...playerFor(g), hpNow: hpForBattle(s) };
+}
+
+// 1戦の結果を入れる。戻り値は次にすること：'next'（次の戦い）・'retry'（同じ戦いをもう一度）・'clear'（依頼をクリア）
+export function afterBattle(s, { result, hpLeft, stats, ms }) {
+  const enemy = s.battles[s.i];
+  s.log.push({ enemy, result, hpLeft, stats, ms });
+  if (result !== 'win') {
+    s.hp = isElite(enemy) ? s.maxHp : s.hpBefore;
+    return 'retry';
+  }
+  s.i++;
+  if (s.i >= s.battles.length) {
+    s.done = true;
+    s.result = 'clear';
+    return 'clear';
+  }
+  // 雑魚の後に最大の3割回復
+  s.hp = Math.min(s.maxHp, hpLeft + Math.round(s.maxHp * 0.3));
+  s.hpBefore = s.hp;
+  return 'next';
+}
+
+// ── 報酬 ──
+export function expFor(enemyId) {
+  const e = ENEMIES[enemyId];
+  const base = e.rank === 'minion' ? 12 : e.rank === 'elite' ? 50 : 90;
+  return base * Math.max(1, e.region);
+}
+
+// メダル：当たらずに勝つ（強敵の戦いで被弾 0）・パリィ◯回以上（出撃の合計）・◯秒以内（強敵の戦い）
+export function medalsEarned(quest, s) {
+  const wins = s.log.filter((l) => l.result === 'win');
+  const elite = wins[wins.length - 1];
+  const parry = wins.reduce((a, l) => a + (l.stats?.parry || 0), 0);
+  return quest.medals.map((m) => {
+    if (!elite) return false;
+    if (m.kind === 'nohit') return (elite.stats?.hit || 0) === 0;
+    if (m.kind === 'parry') return parry >= m.n;
+    if (m.kind === 'time') return elite.ms <= m.sec * 1000;
+    return false;
+  });
+}
+
+// 依頼のクリアを入れる：経験・素材・メダル。初めてのクリアとメダルは素材を足す。戻り値は画面に出す一覧
+export function finishQuest(g, s) {
+  const { region, quest } = findQuest(s.questId);
+  const rec = g.quests[quest.id] || { cleared: 0, medals: [false, false, false] };
+  const out = { exp: 0, mats: {}, levelUps: 0, newMedals: [], first: !rec.cleared };
+  const add = (id, n) => {
+    out.mats[id] = (out.mats[id] || 0) + n;
+    g.mats[id] = (g.mats[id] || 0) + n;
+  };
+  for (const l of s.log) {
+    if (l.result !== 'win') continue;
+    out.exp += expFor(l.enemy);
+    for (const [m, n] of Object.entries(DROPS[l.enemy] || {})) add(m, n);
+  }
+  const got = medalsEarned(quest, s);
+  got.forEach((x, k) => {
+    if (x && !rec.medals[k]) {
+      rec.medals[k] = true;
+      out.newMedals.push(k);
+      add(region.material, 2);
+    }
+  });
+  rec.cleared++;
+  g.quests[quest.id] = rec;
+  out.levelUps = addExp(g, out.exp);
+  // 地域の最後の依頼（ボス）で次の地域が開く
+  const last = region.quests[region.quests.length - 1];
+  if (quest.id === last.id) {
+    const next = REGIONS.find((r) => r.id === region.id + 1);
+    if (next && !g.regions.includes(next.id)) {
+      g.regions.push(next.id);
+      out.newRegion = next.id;
+    }
+  }
+  return out;
+}
+
+// 依頼を受けられるか：地域が開いていて、前の依頼をクリアしている
+export function questOpen(g, questId) {
+  const f = findQuest(questId);
+  if (!f || !g.regions.includes(f.region.id)) return false;
+  const k = f.region.quests.findIndex((q) => q.id === questId);
+  return k === 0 || !!g.quests[f.region.quests[k - 1].id]?.cleared;
+}
