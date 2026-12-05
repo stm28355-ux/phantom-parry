@@ -1,6 +1,6 @@
 {
   "name": "phantom-parry",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "private": true,
   "type": "module",
   "description": "悪夢の攻撃に合わせて押す、リズムの RPG",

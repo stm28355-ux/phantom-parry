@@ -1229,7 +1229,8 @@ export function drawRightHud(g, st, t) {
   for (let wi = 0; wi < 2; wi++) {
     const w = p.weapons[wi];
     const Wd = WEAPONS[w];
-    const y = y0 + 42 + wi * 66;
+    // キーボードと同じ並び：上の段 U・I・O（武器2）、下の段 J・K・L（武器1）
+    const y = y0 + 42 + (1 - wi) * 66;
     // 武器の印
     g.save();
     g.translate(x0 + 22, y + 28);
