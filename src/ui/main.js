@@ -7,6 +7,9 @@ import { KIND, ARTS, ENEMIES } from '../data/enemies.js';
 import { REGIONS, MATERIALS, DROPS, findQuest } from '../data/regions.js';
 import { startSortie, battlePlayer, afterBattle, finishQuest, questOpen, expToNext, levelStats, hpForBattle, isElite } from '../core/game.js';
 import { loadGame, saveGame, hasSave } from './save.js';
+import { WEAPON_ORDER, TIER_MAX, tierCost, tierOpen, canForge, forge, setStars, tierMul } from '../core/game.js';
+import { createHammer, hammerInput, hammerAdvance, hammerResult } from '../core/hammer.js';
+import { drawHammer, newHammerView } from './hammer-draw.js';
 import { WEAPONS } from '../data/weapons.js';
 import { makeTune } from '../core/tune.js';
 import { loadSettings, saveSettings, battleTune, DEFAULTS } from './settings.js';
@@ -40,8 +43,9 @@ let screen = 'title';
 let B = null; // 戦いの1回分
 let G = null; // 冒険の記録
 let SORTIE = null; // いまの出撃
+let HM = null; // いまの打ち
 let settingsFrom = 'title';
-const SCREENS = ['title', 'settings', 'pause', 'result', 'base', 'board'];
+const SCREENS = ['title', 'settings', 'pause', 'result', 'base', 'board', 'forge', 'hres'];
 function show(name) {
   if (name === 'settings' && screen !== 'settings' && screen !== 'battle') settingsFrom = screen;
   screen = name;
@@ -53,6 +57,7 @@ function show(name) {
   if (name === 'settings') syncSettings();
   if (name === 'base') renderBase();
   if (name === 'board') renderBoard();
+  if (name === 'forge') renderForge();
 }
 function focusFirst(menu) {
   const b = menu.querySelector('button');
@@ -333,7 +338,11 @@ function handleEvents(bt) {
 function frame(now) {
   requestAnimationFrame(frame);
   g.setTransform(ratio, 0, 0, ratio, 0, 0);
-  if (!B || ['title', 'settings', 'base', 'board'].includes(screen)) {
+  if (HM && (screen === 'hammer' || screen === 'hres')) {
+    frameHammer(now);
+    return;
+  }
+  if (!B || ['title', 'settings', 'base', 'board', 'forge'].includes(screen)) {
     drawBackground(g, now, 1200);
     drawVignette(g);
     return;
@@ -376,7 +385,7 @@ function frame(now) {
 }
 requestAnimationFrame(frame);
 // 確かめ用（画面の外から今の戦いを見る）
-window.__pp = { get B() { return B; }, get S() { return S; }, get G() { return G; }, get SORTIE() { return SORTIE; } };
+window.__pp = { get B() { return B; }, get S() { return S; }, get G() { return G; }, get SORTIE() { return SORTIE; }, get HM() { return HM; } };
 
 function pause() {
   if (!B || B.paused || B.st.result) return;
@@ -459,6 +468,10 @@ let resultAt = 0;
 addEventListener('keydown', (e) => {
   down.add(e.code);
   initAudio();
+  if (screen === 'hammer' && HM) {
+    hammerKey(e, true);
+    return;
+  }
   if (screen === 'battle' && B) {
     if (e.code === 'Escape') {
       e.preventDefault();
@@ -506,6 +519,7 @@ addEventListener('keydown', (e) => {
 addEventListener('keyup', (e) => {
   down.delete(e.code);
   if (screen === 'settings') capsKey(e, false);
+  if (screen === 'hammer' && HM) hammerKey(e, false);
   if (screen === 'battle' && B && (e.code === 'KeyS' || e.code === 'ArrowDown')) {
     B.sHeld = false;
     if (!B.paused && !B.st.result) B.inbox.push({ t: toBattle(e.timeStamp), k: 'guardUp' });
@@ -526,7 +540,7 @@ function menuKey(e) {
   const root = $(screen);
   if (!root) return;
   // 結果の画面：出てすぐの押しと押しっぱなしは受けない（連打で飛ばない）
-  if (screen === 'result' && (e.repeat || performance.now() - resultAt < 700)) return;
+  if ((screen === 'result' || screen === 'hres') && (e.repeat || performance.now() - resultAt < 700)) return;
   const btns = [...root.querySelectorAll('.menu button')];
   if (!btns.length) return;
   const i = btns.indexOf(document.activeElement);
@@ -544,9 +558,13 @@ function menuKey(e) {
     e.preventDefault();
     if (screen === 'pause') resume();
     else if (screen === 'result' && (!B?.sortie || B.next === 'clear' || !SORTIE)) quitBattle();
-    else if (screen === 'board') {
+    else if (screen === 'board' || screen === 'forge') {
       sfx.menu();
       show('base');
+    } else if (screen === 'hres') {
+      sfx.menu();
+      HM = null;
+      show('forge');
     }
   }
 }
@@ -573,6 +591,18 @@ function act(a, btn) {
     show('base');
   } else if (a === 'board' || a === 'base' || a === 'title') show(a);
   else if (a === 'next' || a === 'again') startSortieBattle();
+  else if (a === 'forge') {
+    HM = null;
+    show('forge');
+  } else if (a === 'hagain') startHammer(HM.w, HM.tier);
+  else if (a.startsWith('w:')) startHammer(a.slice(2), G.weapons[a.slice(2)].tier);
+  else if (a.startsWith('f:')) {
+    const [, w, t] = a.split(':');
+    if (forge(G, w, Number(t))) {
+      saveGame(G);
+      startHammer(w, Number(t));
+    }
+  }
   else if (a.startsWith('q:') || a.startsWith('e:')) {
     SORTIE = startSortie(G, a.slice(2), { eliteOnly: a[0] === 'e' });
     startSortieBattle();
@@ -756,5 +786,137 @@ function renderDetail(id) {
 $('board-menu').addEventListener('focusin', (e) => renderDetail(e.target.closest('button')?.dataset.q));
 $('board-menu').addEventListener('pointerover', (e) => e.target.closest('button')?.focus());
 $('base-menu').addEventListener('pointerover', (e) => e.target.closest('button')?.focus());
+
+// ── フォージと打ち ──
+const starStr = (n) => '★'.repeat(n) + '☆'.repeat(3 - n);
+const HAMMER_TYPE = { blade: '速い打ちが続く', bow: '列を大きく跳ぶ・長い印が多い', lance: '二重の縁（2回打つ）が多い', axe: '重い印、間が長い', wand: '長い印（押さえて離す）が多い' };
+function costHtml(cost) {
+  return Object.entries(cost)
+    .map(([m, n]) => {
+      const have = G.mats[m] || 0;
+      return `<span class="chip ${have >= n ? '' : 'short'}">${matName(m)} ${have}/${n}</span>`;
+    })
+    .join('');
+}
+function renderForge() {
+  if (!G) G = loadGame();
+  const owned = WEAPON_ORDER.filter((w) => G.weapons[w]);
+  let html = '';
+  for (const w of owned) {
+    const x = G.weapons[w];
+    html += `<button data-act="w:${w}" data-w="${w}"><b><span style="color:${WEAPONS[w].color}">${WEAPONS[w].name}</span>　段${x.tier} <span class="stars">${starStr(x.stars)}</span></b><small>打ち直す（無料）</small></button>`;
+    for (let t = x.tier + 1; t <= TIER_MAX; t++)
+      if (canForge(G, w, t).ok) html += `<button class="sub" data-act="f:${w}:${t}" data-w="${w}"><b>└ 段${t} に鍛える</b><small>素材を払って打つ</small></button>`;
+  }
+  $('forge-menu').innerHTML = html;
+  focusFirst($('forge-menu'));
+  renderForgeDetail(owned[0]);
+}
+function renderForgeDetail(w) {
+  const x = w && G.weapons[w];
+  if (!x) return;
+  let rows = '';
+  for (let t = 1; t <= TIER_MAX; t++) {
+    let state;
+    if (t < x.tier) state = '<span class="dim">済</span>';
+    else if (t === x.tier) state = `<span class="stars">${starStr(x.stars)}</span>`;
+    else if (!tierOpen(G, t)) state = `<span class="dim">${t === 7 ? 'ラスボスの後' : `${REGIONS.find((r) => r.id === t - 1)?.name || `地域${t - 1}`} のボスで開く`}</span>`;
+    else state = costHtml(tierCost(t));
+    rows += `<li class="${t === x.tier ? 'now' : ''}"><b>段${t}</b><span>威力 ×${tierMul(t, 1).toFixed(2)}</span><div>${state}</div></li>`;
+  }
+  $('forge-detail').innerHTML = `<h3 style="color:${WEAPONS[w].color}">${WEAPONS[w].name}<small>いまの威力 ×${tierMul(x.tier, x.stars).toFixed(2)}</small></h3>
+    <p class="story">打ちの型：${HAMMER_TYPE[w]}。出来栄え ★2 で威力＋3%、★3 で＋6%。打ち直しは無料で、一番良い ★ を残す</p>
+    <h4>段</h4><ul class="tiers">${rows}</ul>`;
+}
+$('forge-menu').addEventListener('focusin', (e) => renderForgeDetail(e.target.closest('button')?.dataset.w));
+$('forge-menu').addEventListener('pointerover', (e) => e.target.closest('button')?.focus());
+
+const HKEY = { KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right', KeyJ: 'strike', KeyS: 'hold', ArrowDown: 'hold' };
+function startHammer(w, tier) {
+  initAudio();
+  HM = { h: createHammer(w, tier), w, tier, t0: performance.now() + 800, V: newHammerView(), evi: 0, nb: 0, endAt: 0, frozen: 0 };
+  show('hammer');
+}
+function hammerKey(e, isDown) {
+  if (isDown && e.code === 'Escape') {
+    e.preventDefault();
+    HM = null;
+    show('forge');
+    return;
+  }
+  const k = HKEY[e.code];
+  if (!k) return;
+  e.preventDefault();
+  if (isDown && e.repeat) return;
+  const t = e.timeStamp - HM.t0 - S.inputOffset;
+  if (!isDown) {
+    if (k === 'hold') hammerInput(HM.h, { t, k: 'release' });
+    return;
+  }
+  if (k === 'strike') HM.V.swing = e.timeStamp - HM.t0;
+  hammerInput(HM.h, { t, k });
+}
+function frameHammer(now) {
+  const h = HM.h;
+  const V = HM.V;
+  let t = now - HM.t0;
+  if (screen === 'hammer') {
+    hammerAdvance(h, t - LAG);
+    // 拍（数え始めの4拍から）
+    const first = h.notes[0].T - 4 * h.beat;
+    while (first + HM.nb * h.beat < Math.min(t + 150, h.end - 1000)) {
+      const bt = first + HM.nb * h.beat;
+      if (bt > t - 30) sfx.beat(audioNow() + (bt - t) / 1000 - S.audioOffset / 1000, HM.nb % 4 === 0);
+      HM.nb++;
+    }
+    for (; HM.evi < h.events.length; HM.evi++) {
+      const ev = h.events[HM.evi];
+      const x = laneX(ev.lane ?? 1);
+      if (ev.type === 'move') sfx.move();
+      else if (ev.type === 'strike' && !ev.ok) {
+        sfx.step();
+        V.pops.push({ text: '空振り', color: '#a9b4c8', x, y: 450, t0: t, size: 20 });
+      } else if (ev.type === 'note') {
+        if (ev.res === 'miss') {
+          V.pops.push({ text: '×', color: '#ff6b7a', x, y: 440, t0: t });
+          continue;
+        }
+        const good = ev.res === 'good';
+        sfx.anvil(good);
+        V.pops.push({ text: good ? 'いい！' : 'よし', color: good ? '#ffe27a' : '#dfe6ff', x, y: 430, t0: t, size: good ? 34 : 26 });
+        for (let i = 0; i < (good ? 14 : 7); i++) {
+          const a = -Math.PI * (0.1 + 0.8 * ((i * 0.618) % 1));
+          V.sparks.push({ x, y: 600, vx: Math.cos(a) * (0.6 + (i % 3) * 0.3), vy: Math.sin(a) * (0.8 + (i % 4) * 0.25), t0: t, c: good ? '#ffe27a' : '#ff9a3d' });
+        }
+      } else if (ev.type === 'quench') sfx.quench();
+      else if (ev.type === 'hold' && ev.ok) sfx.anvil(false);
+    }
+    if (h.done && !HM.endAt) {
+      HM.endAt = now;
+      setTimeout(showHammerResult, 600);
+    }
+  } else t = HM.frozen;
+  V.hx += (laneX(h.lane) - V.hx) * 0.45;
+  drawHammer(g, h, t, V, { name: WEAPONS[HM.w].name, color: WEAPONS[HM.w].color });
+}
+function showHammerResult() {
+  if (!HM || screen !== 'hammer') return;
+  HM.frozen = performance.now() - HM.t0;
+  const r = hammerResult(HM.h);
+  const before = G.weapons[HM.w].stars;
+  const up = setStars(G, HM.w, r.stars);
+  saveGame(G);
+  const x = G.weapons[HM.w];
+  $('hres-title').innerHTML = `<span class="stars big">${starStr(r.stars)}</span>`;
+  $('hres-note').innerHTML = up
+    ? `<p class="next">出来栄えが ${starStr(before)} → <b>${starStr(x.stars)}</b>　威力 ×${tierMul(x.tier, x.stars).toFixed(2)}</p>`
+    : `<p class="next">いまの ${starStr(x.stars)} を残す（威力 ×${tierMul(x.tier, x.stars).toFixed(2)}）</p>`;
+  const items = [[r.good, 'いい'], [r.ok, 'よし'], [r.miss, '逃した'], [r.whiff, '空振り'], [`${Math.round(r.ratio * 100)}%`, '出来'], [r.stars === 3 ? '85%〜' : r.stars === 2 ? '60%〜' : '〜60%', '★の線']];
+  $('hres-stats').innerHTML = items.map(([v, l]) => `<div><b>${v}</b><span>${l}</span></div>`).join('');
+  sfx.win();
+  show('hres');
+  resultAt = performance.now();
+  focusFirst($('hres'));
+}
 
 show('title');

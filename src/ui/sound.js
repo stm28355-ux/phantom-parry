@@ -181,6 +181,16 @@ export const sfx = {
   ok() {
     tone({ f: 880, f2: 1320, type: 'triangle', dur: 0.08, vol: 0.07 });
   },
+  // 金床を打つ音（いい：高く澄む／よし：にぶい）
+  anvil(good) {
+    tone({ f: good ? 1568 : 1046, f2: good ? 1480 : 990, type: 'triangle', dur: good ? 0.4 : 0.22, vol: 0.13 });
+    tone({ f: good ? 2637 : 1760, type: 'sine', dur: 0.25, vol: 0.06 });
+    noise({ dur: 0.05, vol: 0.25, f: 3500, q: 1.5 });
+  },
+  // 焼き入れ：じゅっ
+  quench() {
+    noise({ dur: 0.5, vol: 0.2, f: 4000, f2: 1500, q: 0.6, type: 'highpass' });
+  },
   beat(at, accent) {
     tone({ at, f: accent ? 1760 : 1175, type: 'sine', dur: 0.05, vol: 0.12 });
   },

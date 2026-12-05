@@ -8,6 +8,7 @@ export const REGIONS = [
     name: 'ララバイウッド',
     dream: '子守唄の森',
     material: 'lull_wool',
+    bossMat: 'owl_feather', // 地域のボスの素材（武器の段）。4d で地域1 のボスの物に置きかえる
     color: '#9d7bff',
     quests: [
       {

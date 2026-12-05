@@ -196,3 +196,43 @@ export function questOpen(g, questId) {
   const k = f.region.quests.findIndex((q) => q.id === questId);
   return k === 0 || !!g.quests[f.region.quests[k - 1].id]?.cleared;
 }
+
+// ── 鍛冶（フォージ） ──
+// 段 t（2〜6）は地域 t−1 のボスを倒すと開き、その地域の素材とボスの素材を払う。段7 はドーンシャード（ラスボスの後）。
+// 段は飛ばしてよい（払うのは上げた先の段の分だけ）。払うと段が上がり ★1、そのあと打ちの出来で ★ が決まる（一番良いのを残す）
+export const WEAPON_ORDER = ['blade', 'bow', 'lance', 'axe', 'wand'];
+export const TIER_MAX = 7;
+export function tierCost(tier) {
+  if (tier === 7) return { dawn_shard: 6 };
+  const r = REGIONS.find((x) => x.id === tier - 1);
+  return r ? { [r.material]: 8, [r.bossMat]: 1 } : null;
+}
+export function tierOpen(g, tier) {
+  if (tier <= 1) return true;
+  if (tier === 7) return !!g.dawn;
+  const r = REGIONS.find((x) => x.id === tier - 1);
+  return !!r && !!g.quests[r.quests[r.quests.length - 1].id]?.cleared;
+}
+export function canForge(g, w, tier) {
+  const cur = g.weapons[w];
+  if (!cur) return { ok: false, why: 'まだない武器' };
+  if (tier <= cur.tier) return { ok: false, why: 'もう鍛えた段' };
+  if (!tierOpen(g, tier)) return { ok: false, why: 'まだ開いていない段' };
+  const cost = tierCost(tier);
+  const short = Object.entries(cost).filter(([m, n]) => (g.mats[m] || 0) < n);
+  return short.length ? { ok: false, why: '素材が足りない', short } : { ok: true, cost };
+}
+export function forge(g, w, tier) {
+  const c = canForge(g, w, tier);
+  if (!c.ok) return false;
+  for (const [m, n] of Object.entries(c.cost)) g.mats[m] -= n;
+  g.weapons[w] = { tier, stars: 1 };
+  return true;
+}
+// 打ちの出来を入れる（一番良い ★ を残す）。戻り値は良くなったか
+export function setStars(g, w, stars) {
+  const cur = g.weapons[w];
+  if (!cur || stars <= cur.stars) return false;
+  cur.stars = Math.min(3, stars);
+  return true;
+}

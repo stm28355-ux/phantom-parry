@@ -115,3 +115,15 @@ legend { padding: 0 8px; font-weight: 800; color: #ffe9a8; }
 #result-note { margin-top: 16px; }
 #result-note .next { margin: 0; font-size: 17px; color: #e3dbff; }
 #result-note .reward { justify-content: center; max-width: 520px; margin: 0 auto; }
+
+/* フォージと打ち */
+.tiers li { display: grid; grid-template-columns: 60px 110px 1fr; align-items: center; gap: 10px; padding: 7px 6px; border-bottom: 1px solid rgba(200,180,255,0.12); font-size: 15px; }
+.tiers li.now { background: rgba(255,209,102,0.1); border-radius: 10px; }
+.tiers li > span { color: #cfc4ff; font-size: 14px; }
+.tiers li div { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip.short { border-color: #ff7a8a; color: #ffb0bc; }
+.stars { color: #ffd166; letter-spacing: 2px; }
+.stars.big { font-size: 64px; letter-spacing: 8px; text-shadow: 0 0 20px #ffd166; }
+#hres-note { margin-top: 14px; }
+#hres-note .next { margin: 0; font-size: 17px; color: #e3dbff; }
+.card h3 small { margin-left: 12px; font-size: 14px; color: #cfc4ff; font-weight: 400; }
