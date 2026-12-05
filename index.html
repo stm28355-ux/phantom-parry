@@ -17,8 +17,7 @@
       <p class="sub">ファントム・パリィ ─ 悪夢を見切る夢渡り</p>
     </div>
     <div class="menu" id="title-menu">
-      <button data-act="dozelamb"><b>ドーズラム</b><small>ララバイウッドの雑魚</small></button>
-      <button data-act="hushowl"><b>ハッシュアウル</b><small>ララバイウッドの強敵</small></button>
+      <button data-act="play"><b id="play-label">はじめる</b><small>拠点ドーンベルへ</small></button>
       <button data-act="dummy"><b>トレーニング</b><small>全部の種類の攻撃を試す</small></button>
       <button data-act="settings"><b>設定と手触り</b><small>判定の幅・速さ・ずれ・同時押し</small></button>
     </div>
@@ -67,6 +66,29 @@
     </footer>
   </section>
 
+  <section id="base" class="screen hidden">
+    <header class="place"><h2>ドーンベル</h2><p>夢と夢の境にある宿。ここから悪夢へ出撃する</p></header>
+    <div class="base-body">
+      <div class="menu" id="base-menu">
+        <button data-act="board"><b>クエストボード</b><small>依頼を受けて出撃</small></button>
+        <button data-act="dummy"><b>トレーニング</b><small>全部の種類の攻撃を試す</small></button>
+        <button data-act="settings"><b>設定と手触り</b><small>判定の幅・速さ・ずれ</small></button>
+        <button data-act="title"><b>タイトルへ</b><small>記録は残る</small></button>
+      </div>
+      <div class="card" id="base-status"></div>
+    </div>
+    <p class="hint"><kbd>W</kbd><kbd>S</kbd> 選ぶ　<kbd>J</kbd> 決める</p>
+  </section>
+
+  <section id="board" class="screen hidden">
+    <header class="place"><h2>クエストボード</h2><p>依頼を選んで出撃。雑魚 2〜3 戦のあと強敵</p></header>
+    <div class="base-body">
+      <div class="menu" id="board-menu"></div>
+      <div class="card" id="board-detail"></div>
+    </div>
+    <p class="hint"><kbd>W</kbd><kbd>S</kbd> 選ぶ　<kbd>J</kbd> 出撃　<kbd>K</kbd> もどる</p>
+  </section>
+
   <section id="pause" class="screen overlay hidden">
     <div class="panel">
       <h2>止めています</h2>
@@ -83,10 +105,8 @@
     <div class="panel">
       <h2 id="result-title"></h2>
       <div class="stats" id="result-stats"></div>
-      <div class="menu row">
-        <button data-act="retry"><b>もう一度</b><small>J</small></button>
-        <button data-act="quit"><b>もどる</b><small>K</small></button>
-      </div>
+      <div id="result-note"></div>
+      <div class="menu row" id="result-menu"></div>
     </div>
   </section>
 </div>

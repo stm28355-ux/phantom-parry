@@ -1,9 +1,12 @@
-// 画面の本体：タイトル・戦い・設定と手触り。戦いの計算は core/battle.js（同じ入力なら同じ結果）。
+// 画面の本体：タイトル・拠点・クエストボード・戦い・設定と手触り。戦いの計算は core/battle.js（同じ入力なら同じ結果）。
 // 押した時刻はキーの出来事の時刻（event.timeStamp）を戦いの時計に直して渡す。
 // 計算は LAG ms 遅れて進め、少し遅れて届いた入力も正しい順に数える。絵は今の時刻で描く。
 
 import { createBattle, advance, laneAt, airAt, dodgeCheck } from '../core/battle.js';
-import { KIND, ARTS } from '../data/enemies.js';
+import { KIND, ARTS, ENEMIES } from '../data/enemies.js';
+import { REGIONS, MATERIALS, DROPS, findQuest } from '../data/regions.js';
+import { startSortie, battlePlayer, afterBattle, finishQuest, questOpen, expToNext, levelStats, hpForBattle, isElite } from '../core/game.js';
+import { loadGame, saveGame, hasSave } from './save.js';
 import { WEAPONS } from '../data/weapons.js';
 import { makeTune } from '../core/tune.js';
 import { loadSettings, saveSettings, battleTune, DEFAULTS } from './settings.js';
@@ -35,12 +38,21 @@ layout();
 // ── 画面の切り替え ──
 let screen = 'title';
 let B = null; // 戦いの1回分
-const SCREENS = ['title', 'settings', 'pause', 'result'];
+let G = null; // 冒険の記録
+let SORTIE = null; // いまの出撃
+let settingsFrom = 'title';
+const SCREENS = ['title', 'settings', 'pause', 'result', 'base', 'board'];
 function show(name) {
+  if (name === 'settings' && screen !== 'settings' && screen !== 'battle') settingsFrom = screen;
   screen = name;
   for (const s of SCREENS) $(s).classList.toggle('hidden', s !== name);
-  if (name === 'title') focusFirst($('title-menu'));
+  if (name === 'title') {
+    $('play-label').textContent = hasSave() ? 'つづきから' : 'はじめる';
+    focusFirst($('title-menu'));
+  }
   if (name === 'settings') syncSettings();
+  if (name === 'base') renderBase();
+  if (name === 'board') renderBoard();
 }
 function focusFirst(menu) {
   const b = menu.querySelector('button');
@@ -54,32 +66,27 @@ const CODE = {
   KeyJ: 'k0', KeyK: 'k1', KeyL: 'k2', KeyU: 'k3', KeyI: 'k4', KeyO: 'k5', Space: 'finale',
 };
 
-// 見切ったアーツ（ナイトメアログ）は端末に残す
-const SEEN_KEY = 'phantom-parry.seen.v1';
+// 見切ったアーツ（ナイトメアログ）は冒険の記録に残す
 function loadSeen() {
-  try {
-    return JSON.parse(localStorage.getItem(SEEN_KEY) || '[]');
-  } catch {
-    return [];
-  }
+  if (!G) G = loadGame();
+  return G.seen.slice();
 }
 function saveSeen(set) {
-  try {
-    localStorage.setItem(SEEN_KEY, JSON.stringify([...set]));
-  } catch {
-    /* 残せなくても遊べる */
-  }
+  if (!G) G = loadGame();
+  G.seen = [...set];
+  saveGame(G);
 }
 
-function startBattle(enemyId, from = 'title') {
+function startBattle(enemyId, from = 'title', extra = {}) {
   initAudio();
   // トレーニングは全部のアーツを知っている（札に種類が出る）
-  const st = createBattle({ enemy: enemyId, tune: battleTune(S), log: true, seen: enemyId === 'dummy' ? Object.keys(ARTS) : loadSeen() });
+  const st = createBattle({ enemy: enemyId, tune: battleTune(S), log: true, seen: enemyId === 'dummy' ? Object.keys(ARTS) : loadSeen(), player: extra.player });
   const V = newView();
   V.enemyId = enemyId;
   V.banner = { text: 'あなたの番', color: '#ffe9a8', t0: 0, dur: 1100 };
   B = {
     st, V, enemyId, from,
+    sortie: !!extra.sortie, next: null,
     training: enemyId === 'dummy',
     t0: performance.now() + 500,
     pausedTotal: 0, paused: false, pauseAt: 0,
@@ -88,6 +95,11 @@ function startBattle(enemyId, from = 'title') {
     usedTech: false, endAt: 0, lastFrame: performance.now(),
   };
   show('battle');
+}
+
+// 出撃の今の戦い（持ち越した HP で始める）
+function startSortieBattle() {
+  startBattle(SORTIE.battles[SORTIE.i], 'base', { player: battlePlayer(G, SORTIE), sortie: true });
 }
 
 function battleTime(now) {
@@ -321,7 +333,7 @@ function handleEvents(bt) {
 function frame(now) {
   requestAnimationFrame(frame);
   g.setTransform(ratio, 0, 0, ratio, 0, 0);
-  if (!B || screen === 'title' || screen === 'settings') {
+  if (!B || ['title', 'settings', 'base', 'board'].includes(screen)) {
     drawBackground(g, now, 1200);
     drawVignette(g);
     return;
@@ -364,7 +376,7 @@ function frame(now) {
 }
 requestAnimationFrame(frame);
 // 確かめ用（画面の外から今の戦いを見る）
-window.__pp = { get B() { return B; }, get S() { return S; } };
+window.__pp = { get B() { return B; }, get S() { return S; }, get G() { return G; }, get SORTIE() { return SORTIE; } };
 
 function pause() {
   if (!B || B.paused || B.st.result) return;
@@ -392,7 +404,8 @@ function resume() {
   show('battle');
 }
 function quitBattle() {
-  const from = B?.from || 'title';
+  const from = B?.sortie ? 'base' : B?.from || 'title';
+  if (B?.sortie) SORTIE = null;
   B = null;
   resumeAudio();
   show(from);
@@ -402,8 +415,33 @@ function showResult() {
   if (!B) return;
   const st = B.st;
   const s = st.stats;
-  $('result-title').textContent = st.result === 'win' ? '勝ち！' : '負け…';
+  let title = st.result === 'win' ? '勝ち！' : '負け…';
+  let note = '';
+  let menu = [['retry', 'もう一度', 'J'], ['quit', 'もどる', 'K']];
+  if (B.sortie && SORTIE && !B.next) {
+    B.next = afterBattle(SORTIE, { result: st.result, hpLeft: st.player.hp, stats: { ...s }, ms: st.t });
+    if (B.next === 'next') {
+      const id = SORTIE.battles[SORTIE.i];
+      const hp = isElite(id) ? `全快 ${SORTIE.maxHp}` : `${SORTIE.hp} / ${SORTIE.maxHp}（3割回復）`;
+      note = `<p class="next">次は <b>${ENEMIES[id].name}</b>${isElite(id) ? '（強敵）' : ''}　${SORTIE.i + 1} / ${SORTIE.battles.length} 戦目　HP ${hp}</p>`;
+      menu = [['next', '次へ', 'J'], ['leave', '拠点へもどる', '2回押す']];
+    } else if (B.next === 'retry') {
+      note = `<p class="next">同じ相手にもう一度　HP ${hpForBattle(SORTIE)} / ${SORTIE.maxHp}</p>`;
+      menu = [['again', 'もう一度', 'J'], ['leave', '拠点へもどる', '2回押す']];
+    } else {
+      const quest = findQuest(SORTIE.questId);
+      const out = finishQuest(G, SORTIE);
+      saveGame(G);
+      title = '依頼クリア！';
+      note = rewardHtml(out, quest);
+      menu = [['home', '拠点へ', 'J']];
+      SORTIE = null;
+    }
+  }
+  $('result-title').textContent = title;
   $('result-title').style.color = st.result === 'win' ? '#ffe9a8' : '#ff9fb0';
+  $('result-note').innerHTML = note;
+  $('result-menu').innerHTML = menu.map(([a, l, k]) => `<button data-act="${a}"><b data-label="${l}">${l}</b><small>${k}</small></button>`).join('');
   const items = [
     [`${Math.round(st.t / 1000)}秒`, '時間'], [s.just, 'ジャスト'], [s.parry, 'パリィ'],
     [s.step + s.guard, 'ステップ・ガード'], [s.hit, '被弾'], [s.maxCombo, '最大コンボ'],
@@ -459,7 +497,7 @@ addEventListener('keydown', (e) => {
   }
   if (screen === 'settings') {
     capsKey(e, true);
-    if (e.code === 'Escape') show('title');
+    if (e.code === 'Escape') show(settingsFrom);
     if (['Space', 'ArrowUp', 'ArrowDown'].includes(e.code) && e.target.tagName !== 'INPUT') e.preventDefault();
     return;
   }
@@ -505,27 +543,45 @@ function menuKey(e) {
   } else if (['KeyK', 'Escape'].includes(e.code)) {
     e.preventDefault();
     if (screen === 'pause') resume();
-    else if (screen === 'result') quitBattle();
+    else if (screen === 'result' && (!B?.sortie || B.next === 'clear' || !SORTIE)) quitBattle();
+    else if (screen === 'board') {
+      sfx.menu();
+      show('base');
+    }
   }
 }
 
 function act(a, btn) {
   initAudio();
   // 止める画面の「やり直す」「やめる」は2回押す（戦いのキーの押し間違いで終わらない）
-  if (screen === 'pause' && (a === 'retry' || a === 'quit') && btn && !btn.dataset.armed) {
+  if (((screen === 'pause' && (a === 'retry' || a === 'quit')) || a === 'leave') && btn && !btn.dataset.armed) {
     btn.dataset.armed = '1';
-    btn.querySelector('b').textContent = `もう一度押すと${a === 'retry' ? 'やり直す' : 'やめる'}`;
+    btn.querySelector('b').textContent = `もう一度押すと${a === 'retry' ? 'やり直す' : a === 'quit' ? 'やめる' : '拠点へもどる'}`;
     sfx.menu();
     return;
   }
   sfx.ok();
   if (a === 'settings') show('settings');
   else if (a === 'resume') resume();
-  else if (a === 'retry') startBattle(B.enemyId, B.from);
-  else if (a === 'quit') quitBattle();
-  else startBattle(a);
+  else if (a === 'retry') {
+    if (B.sortie && SORTIE) startSortieBattle();
+    else startBattle(B.enemyId, B.from);
+  } else if (a === 'quit' || a === 'leave' || a === 'home') quitBattle();
+  else if (a === 'play') {
+    G = loadGame();
+    saveGame(G);
+    show('base');
+  } else if (a === 'board' || a === 'base' || a === 'title') show(a);
+  else if (a === 'next' || a === 'again') startSortieBattle();
+  else if (a.startsWith('q:') || a.startsWith('e:')) {
+    SORTIE = startSortie(G, a.slice(2), { eliteOnly: a[0] === 'e' });
+    startSortieBattle();
+  } else startBattle(a, screen === 'base' ? 'base' : 'title');
 }
-document.querySelectorAll('[data-act]').forEach((b) => b.addEventListener('click', () => act(b.dataset.act, b)));
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-act]');
+  if (b) act(b.dataset.act, b);
+});
 
 // ── 設定と手触り ──
 const SLIDERS = [
@@ -605,7 +661,7 @@ $('shake').addEventListener('change', () => {
   saveSettings(S);
 });
 $('try').addEventListener('click', () => startBattle('dummy', 'settings'));
-$('back').addEventListener('click', () => show('title'));
+$('back').addEventListener('click', () => show(settingsFrom));
 $('reset').addEventListener('click', () => {
   Object.assign(S, { ...DEFAULTS, volume: S.volume, mute: S.mute, tune: {} });
   saveSettings(S);
@@ -637,5 +693,68 @@ function renderCaps() {
   document.querySelectorAll('#caps span').forEach((s) => s.classList.toggle('on', held.has(s.dataset.code)));
   $('caps-out').textContent = held.size ? `いま ${held.size} 個を押している` : 'いくつか同時に押して、全部が光るか見てください。光らないキーは、その組み合わせを鍵盤が拾えません。';
 }
+
+// ── 拠点ドーンベルとクエストボード ──
+const MEDAL_TEXT = (m) => (m.kind === 'nohit' ? '強敵に当たらず勝つ' : m.kind === 'parry' ? `パリィ ${m.n}回（出撃の合計）` : `強敵を ${m.sec}秒以内`);
+const matName = (id) => MATERIALS[id]?.name || id;
+function rewardHtml(out, { quest }) {
+  const chips = [`<span class="chip">経験 ＋${out.exp}</span>`];
+  if (out.levelUps) chips.push(`<span class="chip gold">レベル ${G.level}！</span>`);
+  for (const [id, n] of Object.entries(out.mats)) chips.push(`<span class="chip">${matName(id)} ×${n}</span>`);
+  for (const k of out.newMedals) chips.push(`<span class="chip gold">◆ ${MEDAL_TEXT(quest.medals[k])}</span>`);
+  if (out.newRegion) chips.push(`<span class="chip gold">${REGIONS.find((r) => r.id === out.newRegion).name} が開いた</span>`);
+  return `<div class="reward">${chips.join('')}</div>`;
+}
+function renderBase() {
+  if (!G) G = loadGame();
+  const s = levelStats(G.level);
+  const need = expToNext(G.level);
+  const weapons = G.equip.weapons
+    .map((id) => `<li><b style="color:${WEAPONS[id].color}">${WEAPONS[id].name}</b><span>段 ${G.weapons[id].tier}</span><span class="stars">${'★'.repeat(G.weapons[id].stars)}${'☆'.repeat(3 - G.weapons[id].stars)}</span></li>`)
+    .join('');
+  const mats = Object.entries(G.mats).filter(([, n]) => n > 0);
+  $('base-status').innerHTML = `
+    <div class="lv"><b>Lv ${G.level}</b><div class="bar"><i style="width:${Math.round((100 * G.exp) / need)}%"></i></div><small>次まで ${need - G.exp}</small></div>
+    <div class="st"><span>HP<b>${s.hp}</b></span><span>攻撃<b>${s.atk}</b></span><span>防御<b>${s.def}</b></span></div>
+    <h3>武器</h3><ul class="weapons">${weapons}</ul>
+    <h3>素材</h3><ul class="mats">${mats.length ? mats.map(([id, n]) => `<li>${matName(id)}<b>×${n}</b></li>`).join('') : '<li class="dim">まだない（依頼で集める）</li>'}</ul>`;
+  focusFirst($('base-menu'));
+}
+function renderBoard() {
+  let html = '';
+  for (const r of REGIONS.filter((x) => G.regions.includes(x.id))) {
+    html += `<h3 style="color:${r.color}">${r.name}<small>${r.dream}</small></h3>`;
+    for (const q of r.quests) {
+      if (!questOpen(G, q.id)) {
+        html += `<div class="locked"><b>？？？</b><small>前の依頼をクリアすると開く</small></div>`;
+        continue;
+      }
+      const rec = G.quests[q.id];
+      const medals = q.medals.map((m, k) => `<i class="${rec?.medals[k] ? 'on' : ''}">◆</i>`).join('');
+      html += `<button data-act="q:${q.id}" data-q="${q.id}"><b>${rec?.cleared ? '✔ ' : ''}${q.name}</b><small class="medals">${medals}</small></button>`;
+      if (rec?.cleared) html += `<button class="sub" data-act="e:${q.id}" data-q="${q.id}"><b>└ 強敵だけ</b><small>${ENEMIES[q.battles.at(-1)].name}</small></button>`;
+    }
+  }
+  $('board-menu').innerHTML = html;
+  focusFirst($('board-menu'));
+  renderDetail($('board-menu').querySelector('button')?.dataset.q);
+}
+function renderDetail(id) {
+  const f = id && findQuest(id);
+  if (!f) return;
+  const q = f.quest;
+  const rec = G.quests[q.id];
+  const foes = q.battles.map((e) => `<li class="${isElite(e) ? 'elite' : ''}">${ENEMIES[e].name}${isElite(e) ? '<small>強敵</small>' : ''}</li>`).join('');
+  const medals = q.medals.map((m, k) => `<li class="${rec?.medals[k] ? 'on' : ''}"><i>◆</i>${MEDAL_TEXT(m)}</li>`).join('');
+  const drops = {};
+  for (const e of q.battles) for (const [m, n] of Object.entries(DROPS[e] || {})) drops[m] = (drops[m] || 0) + n;
+  $('board-detail').innerHTML = `<h3>${q.name}</h3><p class="story">${q.text}</p>
+    <h4>戦う順<small>HP は持ち越し・雑魚の後に3割回復・強敵の前に全快</small></h4><ol class="foes">${foes}</ol>
+    <h4>メダル<small>初めて取ると ${matName(f.region.material)} ×2</small></h4><ul class="medal-list">${medals}</ul>
+    <h4>手に入る素材</h4><div class="reward">${Object.entries(drops).map(([m, n]) => `<span class="chip">${matName(m)} ×${n}</span>`).join('')}</div>`;
+}
+$('board-menu').addEventListener('focusin', (e) => renderDetail(e.target.closest('button')?.dataset.q));
+$('board-menu').addEventListener('pointerover', (e) => e.target.closest('button')?.focus());
+$('base-menu').addEventListener('pointerover', (e) => e.target.closest('button')?.focus());
 
 show('title');
