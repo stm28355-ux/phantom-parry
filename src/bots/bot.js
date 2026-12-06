@@ -13,6 +13,8 @@ export const PROFILES = {
   // 初めての人：ずれ ±60ms、知らない（放たれてから反応 280ms）、ガードで受ける
   novice: { sigma: 60, knows: false, react: 280, parrySlam: false, parryOther: 0, cut: false, lead: 110, finale: true },
 };
+// 人に近い人（4e の釣り合い用。measure の表には出さない）：ふつうの人が、当たりの 1 割を読み違える（何もしない）
+export const HUMAN = { ...PROFILES.normal, lapse: 0.1 };
 
 export function mulberry32(seed) {
   let a = seed >>> 0;
@@ -49,6 +51,7 @@ export function makeBot(profile, seed = 1) {
   }
 
   function planHit(st, art, h, now) {
+    if (P.lapse && rng() < P.lapse) return; // 読み違え
     const K = KIND[h.kind];
     const known = P.knows || st.seen.has(art.id);
     const earliest = known ? now : Math.max(now, h.launch + P.react);

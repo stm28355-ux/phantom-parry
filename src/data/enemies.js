@@ -109,7 +109,7 @@ export const ENEMIES = {
   },
   slumberwolf: {
     name: 'スランバーウルフ', rank: 'elite', region: 1, distance: 'mid', drowse: { every: 4 },
-    hp: 3000, atk: 15, def: 2, spd: 12, brkMax: 170, chain: 2, chainMax: 3,
+    hp: 3300, atk: 15, def: 2, spd: 12, brkMax: 170, chain: 2, chainMax: 3,
     color: '#8f9bd0',
     phases: [
       { hpBelow: 1, rotation: ['wolf_bite', 'wolf_claw', { art: 'wolf_bite', windup: 1200 }, 'wolf_howl'] },
@@ -118,7 +118,7 @@ export const ENEMIES = {
   },
   hushowl_x: {
     name: '荒ぶるハッシュアウル', rank: 'elite', region: 1, distance: 'mid', drowse: { every: 3 },
-    hp: 3300, atk: 16, def: 2, spd: 15, brkMax: 180, chain: 2, chainMax: 3,
+    hp: 3500, atk: 17, def: 2, spd: 15, brkMax: 180, chain: 2, chainMax: 3,
     color: '#5f9fd0',
     phases: [
       { hpBelow: 1, rotation: ['owl_dive', 'owl_storm', { art: 'owl_hush', windup: 900 }, 'owl_wing', 'owl_dive'] },
@@ -136,7 +136,7 @@ export const ENEMIES = {
   },
   hummingwitch: {
     name: 'ハミングウィッチ', rank: 'boss', region: 1, distance: 'far', drowse: { every: 3 },
-    hp: 4400, atk: 16, def: 3, spd: 13, brkMax: 220, chain: 2, chainMax: 4,
+    hp: 5000, atk: 18, def: 3, spd: 13, brkMax: 220, chain: 2, chainMax: 4,
     color: '#c69cff',
     phases: [
       { hpBelow: 1, rotation: ['witch_note', 'witch_lull', 'witch_note', 'witch_cradle'] },
@@ -146,25 +146,25 @@ export const ENEMIES = {
   },
   drowncrab: {
     name: 'ドロウンクラブ', rank: 'minion', region: 2, distance: 'far',
-    hp: 1150, atk: 16, def: 2, spd: 11, brkMax: 120, chain: 1, chainMax: 2,
+    hp: 1400, atk: 16, def: 2, spd: 11, brkMax: 120, chain: 1, chainMax: 2,
     color: '#ff9a7a',
     phases: [{ hpBelow: 1, rotation: ['crab_pinch', 'crab_splash', 'crab_pinch', 'crab_combo'] }],
   },
   bubblefish: {
     name: 'バブルフィッシュ', rank: 'minion', region: 2, distance: 'far',
-    hp: 1050, atk: 15, def: 1, spd: 13, brkMax: 110, chain: 1, chainMax: 2,
+    hp: 1280, atk: 15, def: 1, spd: 13, brkMax: 110, chain: 1, chainMax: 2,
     color: '#8fe0ff',
     phases: [{ hpBelow: 1, rotation: ['bub_shot', 'bub_wave', 'bub_rise', { art: 'bub_shot', windup: 1100 }] }],
   },
   anchorghost: {
     name: 'アンカーゴースト', rank: 'minion', region: 2, distance: 'mid',
-    hp: 1050, atk: 17, def: 2, spd: 10, brkMax: 130, chain: 1, chainMax: 2,
+    hp: 1280, atk: 17, def: 2, spd: 10, brkMax: 130, chain: 1, chainMax: 2,
     color: '#a8c0d8',
     phases: [{ hpBelow: 1, rotation: ['ghost_swing', 'ghost_tide', 'ghost_trip', 'ghost_chain', 'ghost_swing'] }],
   },
   tideeel: {
     name: 'タイドイール', rank: 'elite', region: 2, distance: 'mid',
-    hp: 3600, atk: 19, def: 3, spd: 14, brkMax: 200, chain: 2, chainMax: 3,
+    hp: 3900, atk: 19, def: 3, spd: 14, brkMax: 200, chain: 2, chainMax: 3,
     color: '#5fd0c0',
     phases: [
       { hpBelow: 1, rotation: ['eel_bite', 'eel_wave', 'eel_coil', { art: 'eel_bite', windup: 1200 }] },
@@ -173,7 +173,7 @@ export const ENEMIES = {
   },
   buoyknight: {
     name: 'ブイナイト', rank: 'elite', region: 2, distance: 'mid', sway: { every: 4 },
-    hp: 3900, atk: 20, def: 4, spd: 13, brkMax: 220, chain: 2, chainMax: 3,
+    hp: 4200, atk: 20, def: 4, spd: 13, brkMax: 220, chain: 2, chainMax: 3,
     color: '#ffb35f',
     phases: [
       { hpBelow: 1, rotation: ['buoy_bash', 'buoy_lance', 'buoy_flood', { art: 'buoy_lance', windup: 1200 }] },
@@ -182,7 +182,7 @@ export const ENEMIES = {
   },
   tideeel_x: {
     name: '荒ぶるタイドイール', rank: 'elite', region: 2, distance: 'mid', sway: { every: 3 },
-    hp: 4100, atk: 21, def: 3, spd: 17, brkMax: 220, chain: 2, chainMax: 4,
+    hp: 4100, atk: 19, def: 3, spd: 17, brkMax: 220, chain: 2, chainMax: 4,
     color: '#3fb0a0',
     phases: [
       { hpBelow: 1, rotation: ['eel_coil', 'eel_crawl', { art: 'eel_wave', windup: 600 }, 'eel_coil'] },
@@ -191,7 +191,7 @@ export const ENEMIES = {
   },
   buoyknight_x: {
     name: '荒ぶるブイナイト', rank: 'elite', region: 2, distance: 'mid', sway: { every: 3 },
-    hp: 4300, atk: 22, def: 5, spd: 16, brkMax: 240, chain: 2, chainMax: 4,
+    hp: 4700, atk: 22, def: 5, spd: 16, brkMax: 240, chain: 2, chainMax: 4,
     color: '#e08f3f',
     phases: [
       { hpBelow: 1, rotation: ['buoy_lance', 'buoy_flood', 'buoy_bash', { art: 'buoy_flood', windup: 700 }] },
@@ -200,7 +200,7 @@ export const ENEMIES = {
   },
   ghostcaptain: {
     name: 'ゴーストキャプテン', rank: 'boss', region: 2, distance: 'far', sway: { every: 3 },
-    hp: 5400, atk: 21, def: 5, spd: 15, brkMax: 260, chain: 2, chainMax: 4,
+    hp: 7200, atk: 23, def: 5, spd: 15, brkMax: 260, chain: 2, chainMax: 4,
     color: '#b0e0ff',
     phases: [
       { hpBelow: 1, rotation: ['cap_cannon', 'cap_broadside', 'cap_hook', 'cap_cannon'] },
