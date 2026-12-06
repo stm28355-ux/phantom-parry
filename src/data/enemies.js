@@ -15,7 +15,7 @@ export const KIND = {
   wave: { name: 'ウェーブ', guard: true, jump: true },
   slam: { name: 'スラム', guard: true, jump: false, parryBreak: 2 },
   grab: { name: 'グラブ', guard: false, jump: false },
-  lowgrab: { name: '下段グラブ', guard: false, jump: true },
+  lowgrab: { name: 'アンクルグラブ', guard: false, jump: true },
 };
 
 export const ARTS = {
@@ -64,7 +64,7 @@ export const ARTS = {
   cap_broadside: { name: 'いっせい砲火', kind: 'sweep', windup: 1000, hits: [{ at: 0, lanes: [0, 1], pow: 1 }, { at: 300, lanes: [1, 2], pow: 1 }, { at: 600, lanes: 'all', kind: 'wave', pow: 1 }], gap: 900 },
   cap_maelstrom: { name: '渦潮', kind: 'wave', windup: 950, hits: [{ at: 0, lanes: 'all', pow: 1 }, { at: 520, lanes: 'aim', kind: 'thrust', pow: 1.1 }, { at: 860, lanes: 'all', kind: 'wave', pow: 1 }], gap: 900 },
   cap_hook: { name: 'かぎ爪', kind: 'thrust', windup: 800, hits: [{ at: 0, lanes: 'home', pow: 1.3 }], after: 350 },
-  d_lowgrab: { name: '下段グラブ', kind: 'lowgrab', windup: 850, hits: [{ at: 0, lanes: 'all', pow: 1 }], after: 400 },
+  d_lowgrab: { name: 'アンクルグラブ', kind: 'lowgrab', windup: 850, hits: [{ at: 0, lanes: 'all', pow: 1 }], after: 400 },
   ghost_trip: { name: 'くさりの足払い', kind: 'lowgrab', windup: 900, hits: [{ at: 0, lanes: 'all', pow: 1.1 }], after: 350 },
   eel_crawl: { name: 'そこ這い', kind: 'lowgrab', windup: 800, hits: [{ at: 0, lanes: 'all', pow: 1.1 }, { at: 560, lanes: 'aim', kind: 'thrust', pow: 1 }], after: 350 },
   cap_drag: { name: 'いかり引き', kind: 'lowgrab', windup: 950, hits: [{ at: 0, lanes: 'all', pow: 1.2 }], gap: 900 },

@@ -509,7 +509,7 @@ function showResult() {
   $('result-menu').innerHTML = menu.map(([a, l, k]) => `<button data-act="${a}"><b data-label="${l}">${l}</b><small>${k}</small></button>`).join('');
   const items = [
     [`${Math.round(st.t / 1000)}秒`, '時間'], [s.just, 'ジャスト'], [s.parry, 'パリィ'],
-    [s.step + s.guard, 'ステップ・ガード'], [s.maxCombo, '最大コンボ'],
+    [s.step + s.guard, 'ステップ・ガード'], [s.hit, '被弾'], [s.maxCombo, '最大コンボ'],
     [s.link, 'リンク'], [s.cut, 'カットイン'], [s.breaks, 'ブレイク'],
   ];
   $('result-stats').innerHTML = items.map(([v, l]) => `<div><b>${v}</b><span>${l}</span></div>`).join('');

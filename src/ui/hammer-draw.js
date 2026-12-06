@@ -199,17 +199,9 @@ export function drawHammer(g, h, t, V, info) {
       continue;
     }
     if (n.first) {
-      // もう1回：金床の上で待つ。輪が縮みきる前に J
+      // もう1回：金床の上で待つ。すぐにもう1回 J
       const p = proj(n.lane - 1, 0);
-      const k = Math.max(0, 1 - (t - n.first.t) / HAMMER.bigGap);
       ingot(g, p.x, p.y - 18, 1, 'big', 1);
-      g.save();
-      g.strokeStyle = '#fff';
-      g.lineWidth = 4;
-      g.beginPath();
-      g.arc(p.x, p.y - 18, 50 + 70 * k, 0, Math.PI * 2);
-      g.stroke();
-      g.restore();
       again = p.x;
       continue;
     }

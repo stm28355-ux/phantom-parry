@@ -3,6 +3,7 @@
 
 import { laneAt, omen } from '../core/battle.js';
 import { WEAPONS } from '../data/weapons.js';
+import { drawEnemyArt } from './enemy-art.js';
 
 export const W = 1280;
 export const H = 720;
@@ -21,7 +22,7 @@ export const KUI = {
   wave: { color: '#ffd84d', label: 'ウェーブ', how: 'jump' },
   slam: { color: '#ff4d5e', label: 'スラム', how: 'guard' },
   grab: { color: '#c77dff', label: 'グラブ', how: 'moveOnly' },
-  lowgrab: { color: '#ff6fd8', label: '下段グラブ', how: 'jumpOnly' },
+  lowgrab: { color: '#ff6fd8', label: 'アンクルグラブ', how: 'jumpOnly' },
 };
 export const HOW_TEXT = { move: 'A・D で動く', jump: 'W で跳ぶ', guard: 'S で防ぐ', moveOnly: '動くだけ（防げない）', jumpOnly: '跳ぶだけ（防げない）' };
 const OUT_UI = {
@@ -352,7 +353,7 @@ export function drawEnemy(g, st, t, V) {
   g.beginPath();
   g.ellipse(0, 4, 62, 12, 0, 0, Math.PI * 2);
   g.fill();
-  (ENEMY_DRAW[V.enemyId] || ENEMY_DRAW.generic)(g, t, ws, e.def.color);
+  drawEnemyArt(g, V.enemyId, t, ws, e.def.color);
   // 当たった光
   const fk = 1 - (t - V.enemyFlash) / 140;
   if (fk > 0) {
@@ -377,152 +378,6 @@ export function drawEnemy(g, st, t, V) {
     }
   }
 }
-
-const ENEMY_DRAW = {
-  dozelamb(g, t) {
-    g.fillStyle = '#3e2f63';
-    for (const x of [-30, -10, 12, 30]) g.fillRect(x - 5, -18, 10, 20);
-    const wool = [[-40, -52, 26], [-14, -66, 30], [16, -64, 29], [42, -48, 24], [0, -40, 36], [-32, -32, 22], [32, -30, 22]];
-    g.fillStyle = '#cbbcf0';
-    for (const [x, y, r] of wool) {
-      g.beginPath();
-      g.arc(x, y, r, 0, Math.PI * 2);
-      g.fill();
-    }
-    g.fillStyle = '#e6ddff';
-    for (const [x, y, r] of wool) {
-      g.beginPath();
-      g.arc(x - r * 0.25, y - r * 0.3, r * 0.45, 0, Math.PI * 2);
-      g.fill();
-    }
-    // 顔
-    g.fillStyle = '#5a4685';
-    g.beginPath();
-    g.ellipse(0, -46, 22, 19, 0, 0, Math.PI * 2);
-    g.fill();
-    g.strokeStyle = '#f3ecff';
-    g.lineWidth = 2.5;
-    g.lineCap = 'round';
-    for (const x of [-9, 9]) {
-      g.beginPath();
-      g.arc(x, -50, 5, 0.15 * Math.PI, 0.85 * Math.PI);
-      g.stroke();
-    }
-    g.fillStyle = 'rgba(255,150,190,0.6)';
-    for (const x of [-14, 14]) {
-      g.beginPath();
-      g.arc(x, -41, 3.5, 0, Math.PI * 2);
-      g.fill();
-    }
-    // 角
-    g.strokeStyle = '#e9cf85';
-    g.lineWidth = 6;
-    for (const s of [-1, 1]) {
-      g.beginPath();
-      g.arc(s * 30, -70, 11, s > 0 ? Math.PI * 1.1 : -0.1 * Math.PI, s > 0 ? Math.PI * 2.6 : Math.PI * 1.4, s < 0);
-      g.stroke();
-    }
-    // Zz
-    const zt = (t / 1400) % 1;
-    g.fillStyle = `rgba(230,220,255,${1 - zt})`;
-    g.font = font(16 + zt * 8);
-    g.fillText('z', 44 + zt * 16, -96 - zt * 30);
-  },
-  hushowl(g, t, ws) {
-    const spread = ws?.phase === 'windup' ? ws.k : ws?.phase === 'release' ? 1 - ws.k : 0;
-    g.fillStyle = '#26405f';
-    for (const s of [-1, 1]) {
-      g.save();
-      g.translate(s * 40, -70);
-      g.rotate(s * (0.35 + spread * 0.7));
-      g.beginPath();
-      g.ellipse(s * 16, 10, 22, 50, 0, 0, Math.PI * 2);
-      g.fill();
-      g.restore();
-    }
-    g.fillStyle = '#3d6189';
-    g.beginPath();
-    g.ellipse(0, -64, 48, 60, 0, 0, Math.PI * 2);
-    g.fill();
-    g.fillStyle = '#a9cbe9';
-    g.beginPath();
-    g.ellipse(0, -46, 31, 38, 0, 0, Math.PI * 2);
-    g.fill();
-    g.strokeStyle = '#7da6cc';
-    g.lineWidth = 2;
-    for (let r = 0; r < 3; r++)
-      for (let c = -1; c <= 1; c++) {
-        g.beginPath();
-        g.moveTo(c * 12 - 5, -56 + r * 13);
-        g.lineTo(c * 12, -51 + r * 13);
-        g.lineTo(c * 12 + 5, -56 + r * 13);
-        g.stroke();
-      }
-    // 耳
-    g.fillStyle = '#3d6189';
-    for (const s of [-1, 1]) {
-      g.beginPath();
-      g.moveTo(s * 18, -112);
-      g.lineTo(s * 40, -134);
-      g.lineTo(s * 40, -104);
-      g.fill();
-    }
-    // 目（溜めで細くなる）
-    const open = 1 - 0.75 * spread;
-    for (const s of [-1, 1]) {
-      g.fillStyle = '#ffe27a';
-      g.beginPath();
-      g.ellipse(s * 19, -88, 15, 15 * open, 0, 0, Math.PI * 2);
-      g.fill();
-      g.fillStyle = '#160f2c';
-      g.beginPath();
-      g.ellipse(s * 19, -88, 6.5, 6.5 * open, 0, 0, Math.PI * 2);
-      g.fill();
-    }
-    g.fillStyle = '#f2b04a';
-    g.beginPath();
-    g.moveTo(-6, -76);
-    g.lineTo(6, -76);
-    g.lineTo(0, -64);
-    g.fill();
-    g.fillStyle = '#f2b04a';
-    for (const s of [-1, 1]) g.fillRect(s * 16 - 7, -6, 14, 6);
-  },
-  dummy(g) {
-    g.fillStyle = '#5b4630';
-    g.beginPath();
-    g.ellipse(0, -2, 34, 9, 0, 0, Math.PI * 2);
-    g.fill();
-    g.fillStyle = '#8c6a44';
-    g.fillRect(-8, -112, 16, 112);
-    g.fillRect(-54, -86, 108, 12);
-    const rings = ['#e8e0cc', '#d0544f', '#e8e0cc', '#d0544f'];
-    rings.forEach((c, i) => {
-      g.fillStyle = c;
-      g.beginPath();
-      g.arc(0, -58, 28 - i * 7, 0, Math.PI * 2);
-      g.fill();
-    });
-    g.fillStyle = '#d9c07a';
-    g.beginPath();
-    g.arc(0, -124, 18, 0, Math.PI * 2);
-    g.fill();
-    g.strokeStyle = '#b89c55';
-    g.lineWidth = 2;
-    for (let i = -2; i <= 2; i++) {
-      g.beginPath();
-      g.moveTo(i * 6, -140);
-      g.lineTo(i * 7, -108);
-      g.stroke();
-    }
-  },
-  generic(g, t, ws, color = '#aaa') {
-    g.fillStyle = color;
-    g.beginPath();
-    g.ellipse(0, -60, 50, 60, 0, 0, Math.PI * 2);
-    g.fill();
-  },
-};
 
 // ── 帯（オーメン）：敵の頭の上に、これから来るアーツの札（左が次） ──
 export function drawOmen(g, st, t) {
