@@ -2,7 +2,7 @@
 // 押した時刻はキーの出来事の時刻（event.timeStamp）を戦いの時計に直して渡す。
 // 計算は LAG ms 遅れて進め、少し遅れて届いた入力も正しい順に数える。絵は今の時刻で描く。
 
-import { createBattle, advance, laneAt, airAt, dodgeCheck } from '../core/battle.js';
+import { createBattle, advance, laneAt, airAt, dodgeCheck, actionsFor } from '../core/battle.js';
 import { KIND, ARTS, ENEMIES } from '../data/enemies.js';
 import { REGIONS, MATERIALS, DROPS, findQuest } from '../data/regions.js';
 import { startSortie, battlePlayer, afterBattle, finishQuest, questOpen, expToNext, levelStats, hpForBattle, isElite } from '../core/game.js';
@@ -29,7 +29,7 @@ const $ = (id) => document.getElementById(id);
 const stage = $('stage');
 const canvas = $('game');
 const g = canvas.getContext('2d');
-$('ver').textContent = `試作 ${VERSION}`;
+$('ver').textContent = `版 ${VERSION}`;
 
 let ratio = 1;
 function layout() {
@@ -51,7 +51,7 @@ let HM = null; // いまの打ち
 let settingsFrom = 'title';
 const SCREENS = ['title', 'settings', 'pause', 'result', 'base', 'board', 'forge', 'hres', 'skills', 'log', 'equip'];
 function show(name) {
-  if (name === 'settings' && screen !== 'settings' && screen !== 'battle') settingsFrom = screen;
+  if (name === 'settings' && (screen === 'title' || screen === 'base')) settingsFrom = screen;
   screen = name;
   for (const s of SCREENS) $(s).classList.toggle('hidden', s !== name);
   if (name === 'title') {
@@ -93,12 +93,14 @@ function startBattle(enemyId, from = 'title', extra = {}) {
   initAudio();
   // トレーニングは全部のアーツを知っている（札に種類が出る）
   const practice = !!extra.def;
-  const st = createBattle({ enemy: extra.def || enemyId, tune: battleTune(S), log: true, seen: enemyId === 'dummy' || practice ? Object.keys(ARTS) : loadSeen(), player: extra.player });
+  // 練習とトレーニングも、記録があれば自分の武器・スキル・防具・アクセサリーで（倒れない・HP は戻る）
+  const player = extra.player || (G && (practice || enemyId === 'dummy') ? playerFor(G) : undefined);
+  const st = createBattle({ enemy: extra.def || enemyId, tune: battleTune(S), log: true, seen: enemyId === 'dummy' || practice ? Object.keys(ARTS) : loadSeen(), player });
   const V = newView();
   V.enemyId = enemyId;
   V.banner = { text: 'あなたの番', color: '#ffe9a8', t0: 0, dur: 1100 };
   B = {
-    st, V, enemyId, from, speed: SPEEDS[S.speed] || 1,
+    st, V, enemyId, from, speed: SPEEDS[S.speed] || 1, player: extra.sortie ? undefined : extra.player,
     sortie: !!extra.sortie, next: null, def: extra.def,
     training: enemyId === 'dummy' || practice,
     t0: performance.now() + 500,
@@ -198,8 +200,8 @@ function cues(bt) {
     if (B.cued.has(a) || bt < a.start - 150) continue;
     B.cued.add(a);
     const s = Math.max(a.start, bt);
-    const color = { thrust: 1, sweep: 0.9, wave: 0.75, slam: 0.6, grab: 1.15 }[a.kind] ?? 1;
-    sfx.windup(audioAt(s, bt), (a.release - s) / 1000, color);
+    const color = { thrust: 1, sweep: 0.9, wave: 0.75, slam: 0.6, grab: 1.15, lowgrab: 0.68 }[a.kind] ?? 1;
+    sfx.windup(audioAt(s, bt), (a.release - s) / 1000 / B.speed, color);
     sfx.release(audioAt(a.release, bt));
   }
   for (const a of tr.arts) {
@@ -385,7 +387,7 @@ function frame(now) {
   B.lastFrame = now;
   let bt = battleTime(B.paused ? B.pauseAt : now);
   if (!B.paused && !st.result) {
-    const until = bt - LAG * B.speed;
+    const until = bt - (LAG + Math.max(0, S.inputOffset)) * B.speed; // 遅れがちな人の押しも間に合うように
     const ready = [];
     B.inbox = B.inbox.filter((i) => (i.t <= until ? (ready.push(i), false) : true));
     advance(st, until, ready);
@@ -396,6 +398,7 @@ function frame(now) {
       B.endAt = now;
       if (!B.training && G) {
         recordBattle(G, st);
+        if (!G.met.includes(B.enemyId)) G.met.push(B.enemyId);
         saveGame(G);
       }
       setTimeout(showResult, 1100);
@@ -427,6 +430,13 @@ function frame(now) {
     g.textAlign = 'left';
     g.fillStyle = B.speed >= 2 ? '#ff8fd0' : '#ffd166';
     g.fillText(B.speed >= 2 ? 'エクストリーム ×2' : 'ハイスピード ×1.5', 20, 28);
+  }
+  if (B.sortie && isElite(B.enemyId)) {
+    const sec = Math.floor(st.t / 1000);
+    g.font = font(15, 800);
+    g.textAlign = 'left';
+    g.fillStyle = 'rgba(239,232,255,0.8)';
+    g.fillText(`${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`, 20, B.speed !== 1 ? 50 : 28);
   }
   if (tilt) g.setTransform(ratio, 0, 0, ratio, 0, 0);
   if (!B.usedTech && st.turn?.kind === 'player') {
@@ -590,6 +600,10 @@ addEventListener('blur', () => {
 document.addEventListener('visibilitychange', () => {
   if (document.hidden && G) saveGame(G);
   if (document.hidden && screen === 'battle') pause();
+  if (document.hidden && screen === 'hammer' && HM) {
+    HM = null;
+    show('forge');
+  }
 });
 
 // メニュー：W・S（↑↓）で選ぶ、J（Enter）で決める、K（Esc）で戻る
@@ -639,14 +653,18 @@ function act(a, btn) {
   if (a === 'settings') show('settings');
   else if (a === 'resume') resume();
   else if (a === 'retry') {
-    if (B.sortie && SORTIE) startSortieBattle();
-    else startBattle(B.enemyId, B.from, { def: B.def });
+    if (B?.sortie && SORTIE) startSortieBattle();
+    else if (B) startBattle(B.enemyId, B.from, { def: B.def, player: B.player });
+    else show('title');
   } else if (a === 'quit' || a === 'leave' || a === 'home') quitBattle();
   else if (a === 'play') {
     G = loadGame();
     saveGame(G);
     show('base');
-  } else if (a === 'board' || a === 'base' || a === 'title') show(a);
+  } else if (a === 'board' || a === 'base' || a === 'title') {
+    if (a === 'title' && G) saveGame(G);
+    show(a);
+  }
   else if (a === 'next' || a === 'again') startSortieBattle();
   else if (a === 'forge') {
     HM = null;
@@ -768,17 +786,17 @@ function syncSettings() {
   }
   $('mute').checked = S.mute;
   $('shake').checked = S.shake;
-  document.querySelectorAll('#speed button').forEach((b) =>
+  document.querySelectorAll('#judge button').forEach((b) => b.classList.toggle('on', b.dataset.judge === S.judge));
+  document.querySelectorAll('#speed button').forEach((b) => b.classList.toggle('on', b.dataset.speed === S.speed));
+  $('copied').textContent = '';
+}
+document.querySelectorAll('#speed button').forEach((b) =>
   b.addEventListener('click', () => {
     S.speed = b.dataset.speed;
     saveSettings(S);
     syncSettings();
   }),
 );
-document.querySelectorAll('#judge button').forEach((b) => b.classList.toggle('on', b.dataset.judge === S.judge));
-  document.querySelectorAll('#speed button').forEach((b) => b.classList.toggle('on', b.dataset.speed === S.speed));
-  $('copied').textContent = '';
-}
 document.querySelectorAll('#judge button').forEach((b) =>
   b.addEventListener('click', () => {
     S.judge = b.dataset.judge;
@@ -851,7 +869,7 @@ function renderBase() {
   const mats = Object.entries(G.mats).filter(([, n]) => n > 0);
   $('base-status').innerHTML = `
     <div class="lv"><b>Lv ${G.level}</b><div class="bar"><i style="width:${Math.round((100 * G.exp) / need)}%"></i></div><small>次まで ${need - G.exp}</small></div>
-    <div class="st"><span>HP<b>${s.hp}</b></span><span>攻撃<b>${s.atk}</b></span><span>防御<b>${s.def}</b></span><span>スピード<b>${s.spd}</b></span><span>リード<b>${s.read}</b></span></div>
+    <div class="st"><span>HP<b>${s.hp}</b></span><span>アタック<b>${s.atk}</b></span><span>ディフェンス<b>${s.def}</b></span><span>スピード<b>${s.spd}</b></span><span>アクション<b>${actionsFor(s.spd)}</b></span><span>リード<b>${s.read}</b></span></div>
     ${G.sp ? `<p class="sp">スキルポイント ${G.sp}（スキルで使える）</p>` : ''}
     <h3>武器</h3><ul class="weapons">${weapons}</ul>
     ${G.equip.armor || G.equip.acc.length ? `<h3>防具・アクセサリー</h3><div class="reward">${[G.equip.armor && ARMOR[G.equip.armor].name, ...G.equip.acc.map((a) => ACCS[a].name)].filter(Boolean).map((n) => `<span class="chip">${n}</span>`).join('')}</div>` : ''}
@@ -1004,7 +1022,7 @@ function frameHammer(now) {
       if (ev.type === 'move') sfx.move();
       else if (ev.type === 'strike' && !ev.ok) {
         sfx.step();
-        V.pops.push({ text: '空振り', color: '#a9b4c8', x, y: 450, t0: t, size: 20 });
+        V.pops.push({ text: ev.late ? '2回目が遅い' : '空振り', color: '#a9b4c8', x, y: 450, t0: t, size: 20 });
       } else if (ev.type === 'note') {
         if (ev.res === 'miss') {
           V.pops.push({ text: '×', color: '#ff6b7a', x, y: 440, t0: t });
@@ -1096,7 +1114,7 @@ function artsOf(eid) {
   return names;
 }
 const logEnemies = () => Object.keys(ENEMIES).filter((id) => !ENEMIES[id].training).sort((a, b) => ENEMIES[a].region - ENEMIES[b].region);
-const met = (eid) => artsOf(eid).some((a) => G.seen.includes(a));
+const met = (eid) => G.met.includes(eid);
 function renderLog() {
   if (!G) G = loadGame();
   let html = '';
@@ -1196,7 +1214,7 @@ function renderEquipDetail(w) {
   $('equip-detail').innerHTML = `<h3 style="color:${W.color}">${W.name}<small>段${x.tier} ${starStr(x.stars)}　威力 ×${tierMul(x.tier, x.stars).toFixed(2)}</small></h3>
     <p class="story">${WEAPON_TEXT[w]}。得意の距離 ${RANGE_TEXT[W.range]}、コンボ ${W.maxChain}段</p>
     <h4>技<small>武器2 なら U・I・O</small></h4><ul class="techs">${techs}</ul>
-    <h4>カットイン</h4><div class="reward">${W.cut.map((c) => `<span class="chip">${c.name} TP${c.tp}</span>`).join('')}</div>`;
+    <h4>カットイン</h4><div class="reward">${W.cut.map((c) => `<span class="chip">${c.name} TP${Math.round(c.tp * (1 + (playerFor(G).tuneAdd.cutTpMul || 0)))}</span>`).join('')}</div>`;
 }
 $('equip-menu').addEventListener('focusin', (e) => {
   const b = e.target.closest('button');

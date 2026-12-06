@@ -167,3 +167,11 @@ test('テストモードの進み具合：本当にクリアした時と同じ�
   const h = makePreset('r2clear');
   assert.ok(h.weapons.axe && h.quests.r2q5.cleared);
 });
+
+test('テストモードの進み具合：メダルは取っておらず、会った敵と装備がある', async () => {
+  const { makePreset } = await import('../src/core/presets.js');
+  const g = makePreset('r2');
+  assert.ok(Object.values(g.quests).every((q) => q.medals.every((m) => !m)));
+  assert.ok(g.met.includes('hummingwitch') && !g.met.includes('tideeel'));
+  assert.ok(g.equip.armor);
+});

@@ -468,7 +468,7 @@ function checkBreak(st, t) {
   st.stats.breaks++;
   if (st.turn?.kind === 'enemy') {
     // 敵の番の残りが止まる
-    st.queue = st.queue.filter((q) => !['release', 'launch', 'lock', 'resolve', 'enemyEnd'].includes(q.kind));
+    st.queue = st.queue.filter((q) => !['release', 'launch', 'lock', 'resolve', 'enemyEnd', 'sway'].includes(q.kind)); // 揺れも止まる
     st.turn = { kind: 'stagger', start: t, until: t + 800, arts: st.turn.arts.filter((a) => a.done) };
     e.broken = true;
     schedule(st, t + 800, 'playerStart');
@@ -625,7 +625,8 @@ function dealDamage(st, pow, w, sw) {
   const p = st.player;
   const e = st.enemy;
   const range = w ? rangeMul(WEAPONS[w].range, e.distance) : 1;
-  const tier = w ? p.tierMul[w] ?? 1 : 1;
+  // カウンター・フィナーレ（武器なし）は武器1 の段と ★
+  const tier = (w ? p.tierMul?.[w] : p.tierMul?.[p.weapons?.[0]]) ?? 1;
   const raw = pow * p.atk * tier * comboMul(p.combo) * range * (e.broken ? 1.5 : 1) * (sw ? 1.1 : 1);
   const dmg = Math.max(1, Math.round((raw * 100) / (100 + e.def.def * 5)));
   e.hp -= dmg;

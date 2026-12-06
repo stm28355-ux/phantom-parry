@@ -90,3 +90,20 @@ test('打ち：長い印は届く少し前から押さえてよい', () => {
   const longs = h.notes.filter((n) => n.kind === 'long');
   assert.ok(longs.length > 0 && longs.every((n) => n.res === 'ok'), longs.map((n) => n.res).join());
 });
+
+test('大きい印の2回目が少し遅れても空振りで引かない（印は「よし」）', () => {
+  const h = createHammer('axe', 1);
+  const n = h.notes.find((x) => x.kind === 'big');
+  const lane = n.lane;
+  const ins = [];
+  for (let l = 1; l !== lane; ) {
+    const k = lane < l ? 'left' : 'right';
+    l += k === 'left' ? -1 : 1;
+    ins.push({ t: n.T - 300, k });
+  }
+  for (const i of ins) hammerInput(h, i);
+  hammerInput(h, { t: n.T, k: 'strike' });
+  hammerInput(h, { t: n.T + 520, k: 'strike' });
+  assert.equal(n.res, 'ok');
+  assert.equal(h.whiff, 0);
+});

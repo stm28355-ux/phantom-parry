@@ -4,7 +4,7 @@
 // 譜面は武器の種類と段で決まる（毎回同じ）。段が上がるほど長く速い。
 
 
-export const HAMMER = { good: 70, ok: 130, holdEarly: 300, bigGap: 350, travel: 1400 };
+export const HAMMER = { good: 70, ok: 130, holdEarly: 300, bigGap: 450, bigLate: 250, travel: 1400 };
 
 // 武器の種類ごとの打ちの型：印の混ざり方と、列の跳び方
 export const HAMMER_STYLE = {
@@ -88,6 +88,12 @@ export function hammerInput(h, { t, k }) {
       return;
     }
     const n = h.notes.find((x) => !x.res && !x.first && x.kind !== 'long' && x.lane === h.lane && judge(t - x.T));
+    if (!n && h.bigLate && t - h.bigLate.t <= HAMMER.bigLate && h.bigLate.lane === h.lane) {
+      // 大きい印の2回目が遅れた：空振りにはしない（印は「よし」に下がっている）
+      h.events.push({ type: 'strike', t, lane: h.lane, ok: false, late: true });
+      h.bigLate = null;
+      return;
+    }
     if (!n) {
       h.whiff++;
       h.events.push({ type: 'strike', t, lane: h.lane, ok: false });
@@ -126,7 +132,10 @@ export function hammerAdvance(h, t) {
   for (const n of h.notes) {
     if (n.res) continue;
     if (n.kind === 'big' && n.first) {
-      if (t - n.first.t > HAMMER.bigGap) settle(h, n, 'ok', t);
+      if (t - n.first.t > HAMMER.bigGap) {
+        settle(h, n, 'ok', t);
+        h.bigLate = { t: n.first.t + HAMMER.bigGap, lane: n.lane };
+      }
     } else if (n.kind === 'long' && n.held) {
       if (t > n.T + n.dur + HAMMER.ok) {
         if (h.holding === n) h.holding = null;

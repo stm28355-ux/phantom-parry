@@ -24,7 +24,7 @@ export const ARMOR = {
 
 export const ACCS = {
   bell: {
-    name: 'まどろみの鈴', region: 1, text: 'リード＋1（帯の先が1枚多く見える）',
+    name: 'まどろみの鈴', region: 1, text: 'リード＋1（オーメンの札が1枚多く見える）',
     mod: { read: 1 }, cost: { lull_wool: 4, wolf_fang: 1 },
   },
   collar: {

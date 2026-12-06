@@ -12,6 +12,7 @@ export const DEFAULTS = Object.freeze({
   shake: true,
   speed: 'normal', // normal・high（1.5倍）・extreme（2倍）。釣り合いはふつうで合わせる
   tune: {}, // 手触りのつまみ（DEFAULT_TUNE との違いだけ）
+  tv: 2, // つまみの版。②（tv なし）の時に動かしたつまみは既定に入ったので、読む時に捨てる
 });
 
 export const SPEEDS = { normal: 1, high: 1.5, extreme: 2 };
@@ -19,7 +20,8 @@ export const SPEEDS = { normal: 1, high: 1.5, extreme: 2 };
 export function loadSettings() {
   try {
     const raw = JSON.parse(localStorage.getItem(KEY) || '{}');
-    return { ...DEFAULTS, ...raw, tune: { ...(raw.tune || {}) } };
+    const tune = raw.tv === DEFAULTS.tv ? { ...(raw.tune || {}) } : {};
+    return { ...DEFAULTS, ...raw, tv: DEFAULTS.tv, tune };
   } catch {
     return { ...DEFAULTS, tune: {} };
   }

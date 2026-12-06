@@ -6,7 +6,7 @@ export const SKILL_TREE = [
     nodes: [
       { cost: 1, text: 'ジャストステップの幅 届く前 ＋10ms', mod: { tune: { stepEarly: 10 } } },
       { cost: 2, text: 'パリィの幅 前後 ＋8ms', mod: { tune: { parryEarly: 8, parryLate: 8 } } },
-      { cost: 3, text: 'リード ＋1（帯の先が1枚多く見える）', mod: { read: 1 } },
+      { cost: 3, text: 'リード ＋1（オーメンの札が1枚多く見える）', mod: { read: 1 } },
       { cost: 4, text: 'ジャストステップの幅 届いた後 ＋15ms', mod: { tune: { stepLate: 15 } } },
       { cost: 5, text: 'リード ＋1', mod: { read: 1 } },
     ],
@@ -26,9 +26,9 @@ export const SKILL_TREE = [
     nodes: [
       { cost: 1, text: 'ジャストステップの TP ＋2', mod: { tune: { tpJust: 2 } } },
       { cost: 2, text: 'スピード ＋5', mod: { spd: 5 } },
-      { cost: 3, text: 'スピード ＋5（アクションが 3 に）', mod: { spd: 5 } },
+      { cost: 3, text: 'スピード ＋5（スピード 20 でアクション 3）', mod: { spd: 5 } },
       { cost: 4, text: 'ジャストステップの TP ＋3', mod: { tune: { tpJust: 3 } } },
-      { cost: 5, text: 'スピード ＋10（アクションが 4 に）', mod: { spd: 10 } },
+      { cost: 5, text: 'スピード ＋10（スピード 30 でアクション 4）', mod: { spd: 10 } },
     ],
   },
   {

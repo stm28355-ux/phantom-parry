@@ -272,12 +272,17 @@ export function drawHammer(g, h, t, V, info) {
   g.fillText(`いい ${c.good}`, 1150, 76);
   g.fillStyle = '#dfe6ff';
   g.fillText(`よし ${c.ok}`, 1244, 76);
-  // 下：操作
-  g.textAlign = 'center';
-  g.font = font(16);
-  g.fillStyle = 'rgba(10,6,26,0.7)';
-  g.fillRect(250, 668, 780, 34);
-  g.fillStyle = '#efe8ff';
-  g.fillText('A・D 槌を動かす　J 打つ（二重の縁は2回）　S 長い印を押さえて、青い所で離す　Esc やめる', 640, 691);
-  g.textAlign = 'left';
+  // 下：操作（始めの数秒だけ）
+  const helpA = Math.max(0, Math.min(1, (h.notes[0].T + 2500 - t) / 600));
+  if (helpA > 0) {
+    g.globalAlpha = helpA;
+    g.textAlign = 'center';
+    g.font = font(16);
+    g.fillStyle = 'rgba(10,6,26,0.7)';
+    g.fillRect(250, 668, 780, 34);
+    g.fillStyle = '#efe8ff';
+    g.fillText('A・D 槌を動かす　J 打つ（二重の縁は2回）　S 長い印を押さえて、青い所で離す　Esc やめる', 640, 691);
+    g.textAlign = 'left';
+    g.globalAlpha = 1;
+  }
 }

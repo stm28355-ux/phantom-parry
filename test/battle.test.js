@@ -245,3 +245,25 @@ test('船の揺れ：決まった番目のアーツの溜めで1列流される�
   advance(st2, a2.swayAt + 1, [{ t: a2.swayAt - 100, k: 'jump' }]);
   assert.equal(st2.events.find((e) => e.type === 'sway').pushed, false);
 });
+
+test('ブレイクで敵の番が止まると、船の揺れも止まる（前触れなしに流されない）', () => {
+  const st = createBattle({ enemy: 'ghostcaptain', start: 'enemy', player: { spd: 0, read: 6 }, seen: Object.keys(ARTS) });
+  const a = st.turn.arts.find((x) => x.sway);
+  const h = st.turn.arts[0].hits[0];
+  assert.ok(a && a !== st.turn.arts[0] && h.T < a.swayAt);
+  st.enemy.brk = st.enemy.brkMax - 1;
+  advance(st, a.swayAt + 500, [{ t: h.T, k: 'guard' }, { t: h.T + 60, k: 'guardUp' }]);
+  assert.ok(st.stats.breaks >= 1, 'パリィでブレイクした');
+  assert.ok(!st.events.some((e) => e.type === 'sway' && e.pushed), '揺れで流されない');
+});
+
+test('カウンター（武器なし）にも武器1 の段が乗る', () => {
+  const hit = (tm) => {
+    const st = createBattle({ enemy: 'ghostcaptain', start: 'enemy', player: { spd: 0, weapons: ['blade', 'bow'], tierMul: tm }, seen: Object.keys(ARTS) });
+    st.player.combo = 10;
+    const h = st.turn.arts[0].hits[0];
+    advance(st, h.T + 100, [{ t: h.T, k: 'guard' }, { t: h.T + 60, k: 'guardUp' }]);
+    return st.stats.counterDmg;
+  };
+  assert.ok(hit({ blade: 1.36, bow: 1 }) > hit({ blade: 1, bow: 1 }));
+});

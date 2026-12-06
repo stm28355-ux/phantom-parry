@@ -477,9 +477,9 @@ export function drawOmen(g, st, t) {
         kindIcon(g, k2, x + cw - 4, y + 4, 8);
       }
       g.fillStyle = '#2b2140';
-      g.font = font(11);
+      g.font = font(c.name.length >= 7 ? 9.5 : 11);
       g.textAlign = 'center';
-      g.fillText(fit(g, c.name, cw - 6), x + cw / 2, y + ch - 7);
+      g.fillText(fit(g, c.name, cw - 4), x + cw / 2, y + ch - 7);
     }
     g.restore();
     if (c.sway && c.face !== 'veil') {
@@ -1150,7 +1150,8 @@ export function drawLeftHud(g, st, t) {
   g.fillStyle = '#ffd166';
   g.fillRect(58, 613, 236 * Math.min(1, p.tp / 100), 13);
   noGlow(g);
-  for (const m of [20, 30, 40]) {
+  for (const m0 of [20, 30, 40]) {
+    const m = Math.round(m0 * (st.tune?.cutTpMul ?? 1)); // カットインの TP（割引の後）
     g.fillStyle = 'rgba(0,0,0,0.5)';
     g.fillRect(58 + 2.36 * m - 1, 613, 2, 13);
   }
@@ -1269,8 +1270,9 @@ export function drawRightHud(g, st, t) {
       } else {
         const C = Wd.cut[k];
         name = C.name;
-        sub = `TP ${C.tp}`;
-        usable = !!gapArt && p.tp >= C.tp;
+        const need = Math.round(C.tp * (st.tune?.cutTpMul ?? 1));
+        sub = `TP ${need}`;
+        usable = !!gapArt && p.tp >= need;
         hot = usable;
       }
       g.globalAlpha = usable ? 1 : 0.42;
@@ -1355,7 +1357,7 @@ export function drawPops(g, t, V) {
 // ── トレーニング：種類と受け方の表・ずれの帯 ──
 export function drawTraining(g, st, t, V) {
   g.fillStyle = 'rgba(10,6,26,0.72)';
-  rr(g, 16, 150, 236, 244, 12);
+  rr(g, 16, 150, 236, 276, 12);
   g.fill();
   g.fillStyle = '#efe8ff';
   g.font = font(15, 800);
@@ -1448,7 +1450,7 @@ export function drawGapCue(g, st, t, V) {
   const a = tr.arts.find((x) => x.gapFrom != null && t >= x.gapFrom && t <= x.gapTo && !x.cut);
   if (!a) return;
   const k = (t - a.gapFrom) / (a.gapTo - a.gapFrom);
-  const can = st.player.tp >= Math.min(...WEAPONS[st.player.weapons[0]].cut.map((c) => c.tp));
+  const can = st.player.tp >= Math.min(...WEAPONS[st.player.weapons[0]].cut.map((c) => Math.round(c.tp * (st.tune?.cutTpMul ?? 1))));
   g.save();
   g.globalAlpha = 1 - k * 0.6;
   g.font = font(20, 800);

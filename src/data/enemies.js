@@ -200,7 +200,7 @@ export const ENEMIES = {
   },
   ghostcaptain: {
     name: 'ゴーストキャプテン', rank: 'boss', region: 2, distance: 'far', sway: { every: 3 },
-    hp: 7200, atk: 23, def: 5, spd: 15, brkMax: 260, chain: 2, chainMax: 4,
+    hp: 7000, atk: 21, def: 5, spd: 15, brkMax: 260, chain: 2, chainMax: 4,
     color: '#b0e0ff',
     phases: [
       { hpBelow: 1, rotation: ['cap_cannon', 'cap_broadside', 'cap_hook', 'cap_cannon'] },

@@ -5,11 +5,9 @@ import { createBattle, advance } from '../src/core/battle.js';
 import { makeBot, PROFILES, HUMAN } from '../src/bots/bot.js';
 import { ENEMIES } from '../src/data/enemies.js';
 import { REGIONS, findQuest } from '../src/data/regions.js';
-import { ARMOR, ACCS } from '../src/data/gear.js';
-import { SKILL_TREE } from '../src/data/skills.js';
+import { autoPrepare } from '../src/core/presets.js';
 import {
-  newGame, startSortie, battlePlayer, afterBattle, finishQuest, isElite, nextSkill, learnSkill,
-  canForge, forge, setStars, canCraft, craft, equipArmor, equipAcc, WEAPON_ORDER,
+  newGame, startSortie, battlePlayer, afterBattle, finishQuest, isElite,
 } from '../src/core/game.js';
 
 const args = process.argv.slice(2);
@@ -36,34 +34,6 @@ function fight(enemy, player, profile, seed, seen) {
   return { result: st.result ?? 'timeout', hpLeft: st.player.hp, stats: st.stats, ms: Math.round(st.t), seen: st.seen };
 }
 
-// 依頼の間：鍛える → 作る → 付ける → スキル
-const ACC_PICK = ['moondrop', 'bell', 'anchor', 'collar', 'shell_ear', 'lantern'];
-function prepare(g, profile) {
-  for (const w of WEAPON_ORDER) {
-    if (!g.weapons[w] || !g.equip.weapons.includes(w)) continue;
-    for (let t = 6; t > g.weapons[w].tier; t--) {
-      if (canForge(g, w, t).ok) {
-        forge(g, w, t);
-        setStars(g, w, STARS[profile]);
-        break;
-      }
-    }
-  }
-  for (const id of Object.keys(ARMOR)) if (canCraft(g, 'armor', id).ok) craft(g, 'armor', id);
-  for (const id of ACC_PICK) if (canCraft(g, 'acc', id).ok) craft(g, 'acc', id);
-  const bestArmor = g.owned.armor.slice().sort((a, b) => score(ARMOR[b].mod) - score(ARMOR[a].mod))[0];
-  if (bestArmor && g.equip.armor !== bestArmor) equipArmor(g, bestArmor);
-  const want = ACC_PICK.filter((a) => g.owned.acc.includes(a)).slice(0, 2);
-  for (const a of g.equip.acc.slice()) if (!want.includes(a)) equipAcc(g, a);
-  for (const a of want) if (!g.equip.acc.includes(a)) equipAcc(g, a);
-  // スキル：いちばん安い次のノードから（同じなら 守り・連撃・見切り・足さばき）
-  const order = ['guard', 'chain', 'eye', 'foot'];
-  for (;;) {
-    const c = order.map((d) => ({ d, n: nextSkill(g, d) })).filter((x) => x.n && x.n.cost <= g.sp).sort((a, b) => a.n.cost - b.n.cost);
-    if (!c.length || !learnSkill(g, c[0].d)) break;
-  }
-}
-const score = (m) => (m.hp || 0) + 6 * (m.def || 0);
 
 function run(profile, seed) {
   const g = newGame();
@@ -71,7 +41,7 @@ function run(profile, seed) {
   for (const R of REGIONS) {
     for (const q of R.quests) {
       if (!g.regions.includes(R.id)) break;
-      prepare(g, profile);
+      autoPrepare(g, STARS[profile]);
       const s = startSortie(g, q.id);
       const row = { q: q.id, lv: g.level, tiers: g.equip.weapons.map((w) => g.weapons[w].tier).join('/'), tries: 0, minionMs: [], eliteMs: 0, totalMs: 0, eliteHp: 0, stuck: false };
       let n = 0;

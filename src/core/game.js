@@ -23,6 +23,7 @@ export function newGame() {
     quests: {},
     seen: [],
     regions: [1],
+    met: [], // 戦った敵（ナイトメアログに出す）
     stats: { playMs: 0, just: 0, parry: 0, breaks: 0, maxCombo: 0, wins: 0 },
   };
 }
@@ -54,8 +55,16 @@ export function migrate(raw) {
     seen: Array.isArray(raw.seen) ? raw.seen : [],
     regions: Array.isArray(raw.regions) && raw.regions.length ? raw.regions : [1],
     stats: { ...g.stats, ...(raw.stats || {}) },
+    met: Array.isArray(raw.met) ? raw.met : metFromQuests(raw.quests || {}),
     test: raw.test || null,
   };
+}
+
+// 古い記録の「会った敵」：クリアした依頼の敵
+function metFromQuests(quests) {
+  const out = [];
+  for (const R of REGIONS) for (const q of R.quests) if (quests[q.id]?.cleared) for (const e of q.battles) if (!out.includes(e)) out.push(e);
+  return out;
 }
 
 // ── レベル ──
