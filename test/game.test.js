@@ -146,3 +146,24 @@ test('防具とアクセサリー：素材で作り、付けると戦いの自�
   equipAcc(g, 'collar');
   assert.deepEqual(g.equip.acc, ['moondrop'], 'もう一度で外す');
 });
+
+test('記録：増えると嬉しい数だけを足していく', async () => {
+  const { recordBattle } = await import('../src/core/game.js');
+  const g = newGame();
+  recordBattle(g, { result: 'win', stats: { just: 5, parry: 2, breaks: 1, maxCombo: 14, hit: 3 } });
+  recordBattle(g, { result: 'lose', stats: { just: 1, parry: 0, breaks: 0, maxCombo: 6, hit: 9 } });
+  assert.deepEqual(g.stats, { playMs: 0, just: 6, parry: 2, breaks: 1, maxCombo: 14, wins: 1 });
+  assert.equal(migrate({ level: 2 }).stats.wins, 0, '古い記録にも記録の欄ができる');
+});
+
+test('テストモードの進み具合：本当にクリアした時と同じ計算で進む', async () => {
+  const { makePreset, PRESETS } = await import('../src/core/presets.js');
+  for (const id of Object.keys(PRESETS)) assert.ok(makePreset(id), id);
+  const g = makePreset('r2');
+  assert.ok(g.weapons.lance, '地域1 のボスでランス');
+  assert.deepEqual(g.regions, [1, 2]);
+  assert.equal(g.weapons.blade.tier, 2);
+  assert.ok(g.level > 3 && g.seen.length > 10);
+  const h = makePreset('r2clear');
+  assert.ok(h.weapons.axe && h.quests.r2q5.cleared);
+});

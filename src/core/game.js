@@ -23,7 +23,19 @@ export function newGame() {
     quests: {},
     seen: [],
     regions: [1],
+    stats: { playMs: 0, just: 0, parry: 0, breaks: 0, maxCombo: 0, wins: 0 },
   };
+}
+
+// 記録：プレイ時間と、増えると嬉しい数だけ（比率やミスの数は持たない）
+export function recordBattle(g, st) {
+  const s = st.stats;
+  const r = g.stats;
+  r.just += s.just || 0;
+  r.parry += s.parry || 0;
+  r.breaks += s.breaks || 0;
+  r.maxCombo = Math.max(r.maxCombo, s.maxCombo || 0);
+  if (st.result === 'win') r.wins++;
 }
 
 // 古いセーブや壊れたセーブを、今の形にそろえる
@@ -41,6 +53,8 @@ export function migrate(raw) {
     quests: { ...(raw.quests || {}) },
     seen: Array.isArray(raw.seen) ? raw.seen : [],
     regions: Array.isArray(raw.regions) && raw.regions.length ? raw.regions : [1],
+    stats: { ...g.stats, ...(raw.stats || {}) },
+    test: raw.test || null,
   };
 }
 

@@ -41,10 +41,11 @@
             <button data-judge="wide">ひろい ×1.4</button><button data-judge="normal">ふつう</button><button data-judge="narrow">せまい ×0.7</button>
           </div>
         </fieldset>
-        <fieldset id="sec-d2"><legend>D2 速さ</legend></fieldset>
-        <fieldset id="sec-snd"><legend>音と画面</legend>
-          <label class="check"><input type="checkbox" id="mute"> 音を切る</label>
-          <label class="check"><input type="checkbox" id="shake"> 画面を揺らす</label>
+        <fieldset id="sec-d2"><legend>D2 速さ</legend>
+          <div class="seg" id="speed">
+            <button data-speed="normal">ふつう</button><button data-speed="high">ハイスピード ×1.5</button><button data-speed="extreme">エクストリーム ×2</button>
+          </div>
+          <p class="note">戦いの速さ。釣り合いは「ふつう」で合わせています（速いモードはクリアできるかを考えていません）。</p>
         </fieldset>
       </div>
       <div class="col">
@@ -54,6 +55,10 @@
         <fieldset id="sec-d4"><legend>D4 同時押し</legend>
           <div class="caps" id="caps"></div>
           <p id="caps-out">いくつか同時に押して、全部が光るか見てください。光らないキーは、その組み合わせを鍵盤が拾えません。</p>
+        </fieldset>
+        <fieldset id="sec-snd"><legend>音と画面</legend>
+          <label class="check"><input type="checkbox" id="mute"> 音を切る</label>
+          <label class="check"><input type="checkbox" id="shake"> 画面を揺らす</label>
         </fieldset>
       </div>
     </div>

@@ -6,16 +6,17 @@ import { createBattle, advance, laneAt, airAt, dodgeCheck } from '../core/battle
 import { KIND, ARTS, ENEMIES } from '../data/enemies.js';
 import { REGIONS, MATERIALS, DROPS, findQuest } from '../data/regions.js';
 import { startSortie, battlePlayer, afterBattle, finishQuest, questOpen, expToNext, levelStats, hpForBattle, isElite } from '../core/game.js';
-import { loadGame, saveGame, hasSave } from './save.js';
+import { loadGame, saveGame, hasSave, TEST, TEST_NAME } from './save.js';
 import { WEAPON_ORDER, TIER_MAX, tierCost, tierOpen, canForge, forge, setStars, tierMul } from '../core/game.js';
 import { SKILL_TREE } from '../data/skills.js';
+import { recordBattle } from '../core/game.js';
 import { nextSkill, learnSkill, resetSkills, playerFor, equipWeapon, canCraft, craft, equipArmor, equipAcc } from '../core/game.js';
 import { ARMOR, ACCS } from '../data/gear.js';
 import { createHammer, hammerInput, hammerAdvance, hammerResult } from '../core/hammer.js';
 import { drawHammer, newHammerView } from './hammer-draw.js';
 import { WEAPONS } from '../data/weapons.js';
 import { makeTune } from '../core/tune.js';
-import { loadSettings, saveSettings, battleTune, DEFAULTS } from './settings.js';
+import { loadSettings, saveSettings, battleTune, DEFAULTS, SPEEDS } from './settings.js';
 import { initAudio, setVolume, sfx, audioNow, suspendAudio, resumeAudio } from './sound.js';
 import { drawBattle, drawBackground, drawVignette, newView, laneX, OUT_UI, W, H, font, KUI, HOW_TEXT } from './draw.js';
 import { VERSION } from '../version.js';
@@ -54,7 +55,7 @@ function show(name) {
   screen = name;
   for (const s of SCREENS) $(s).classList.toggle('hidden', s !== name);
   if (name === 'title') {
-    $('play-label').textContent = hasSave() ? 'つづきから' : 'はじめる';
+    $('play-label').textContent = TEST ? `テスト：${TEST_NAME}` : hasSave() ? 'つづきから' : 'はじめる';
     focusFirst($('title-menu'));
   }
   if (name === 'settings') syncSettings();
@@ -97,7 +98,7 @@ function startBattle(enemyId, from = 'title', extra = {}) {
   V.enemyId = enemyId;
   V.banner = { text: 'あなたの番', color: '#ffe9a8', t0: 0, dur: 1100 };
   B = {
-    st, V, enemyId, from,
+    st, V, enemyId, from, speed: SPEEDS[S.speed] || 1,
     sortie: !!extra.sortie, next: null, def: extra.def,
     training: enemyId === 'dummy' || practice,
     t0: performance.now() + 500,
@@ -114,14 +115,15 @@ function startSortieBattle() {
   startBattle(SORTIE.battles[SORTIE.i], 'base', { player: battlePlayer(G, SORTIE), sortie: true });
 }
 
+// 速さのモード：戦いの時計を speed 倍で進める（判定の幅も実の時間では 1/speed になる）
 function battleTime(now) {
-  return now - B.t0 - B.pausedTotal;
+  return (now - B.t0 - B.pausedTotal) * B.speed;
 }
 function toBattle(ts) {
-  return ts - B.t0 - B.pausedTotal - S.inputOffset;
+  return (ts - B.t0 - B.pausedTotal - S.inputOffset) * B.speed;
 }
 function audioAt(x, bt) {
-  return audioNow() + (x - bt) / 1000 - S.audioOffset / 1000;
+  return audioNow() + (x - bt) / 1000 / B.speed - S.audioOffset / 1000;
 }
 
 // 影の自分：計算の自分に、まだ計算に入っていない入力（inbox）を足した物。絵と予測に使う
@@ -346,8 +348,27 @@ function handleEvents(bt) {
   st.events.length = 0;
 }
 
+// プレイ時間（タイトル以外で画面が見えている間）。15秒ごとに残す
+let playTick = 0;
+let playSaved = 0;
+function tickPlay(now) {
+  const dt = Math.min(200, now - playTick);
+  playTick = now;
+  if (!G || screen === 'title' || document.hidden || dt <= 0) return;
+  G.stats.playMs += dt;
+  if (now - playSaved > 15000) {
+    playSaved = now;
+    saveGame(G);
+  }
+}
+const fmtTime = (ms) => {
+  const m = Math.floor(ms / 60000);
+  return m >= 60 ? `${Math.floor(m / 60)}時間${m % 60}分` : `${m}分`;
+};
+
 function frame(now) {
   requestAnimationFrame(frame);
+  tickPlay(now);
   g.setTransform(ratio, 0, 0, ratio, 0, 0);
   if (HM && (screen === 'hammer' || screen === 'hres')) {
     frameHammer(now);
@@ -364,7 +385,7 @@ function frame(now) {
   B.lastFrame = now;
   let bt = battleTime(B.paused ? B.pauseAt : now);
   if (!B.paused && !st.result) {
-    const until = bt - LAG;
+    const until = bt - LAG * B.speed;
     const ready = [];
     B.inbox = B.inbox.filter((i) => (i.t <= until ? (ready.push(i), false) : true));
     advance(st, until, ready);
@@ -373,10 +394,14 @@ function frame(now) {
     handleEvents(bt);
     if (st.result) {
       B.endAt = now;
+      if (!B.training && G) {
+        recordBattle(G, st);
+        saveGame(G);
+      }
       setTimeout(showResult, 1100);
     }
   }
-  if (st.result) bt = st.t + (now - B.endAt);
+  if (st.result) bt = st.t + (now - B.endAt) * B.speed;
   // 自分の列（絵はなめらかに）
   const target = laneX(visLane(bt));
   V.px += (target - V.px) * (1 - Math.exp(-dt / 26));
@@ -397,6 +422,12 @@ function frame(now) {
     g.translate(-640, -620);
   }
   drawBattle(g, st, bt, V, { training: B.training, guarding });
+  if (B.speed !== 1) {
+    g.font = font(15, 800);
+    g.textAlign = 'left';
+    g.fillStyle = B.speed >= 2 ? '#ff8fd0' : '#ffd166';
+    g.fillText(B.speed >= 2 ? 'エクストリーム ×2' : 'ハイスピード ×1.5', 20, 28);
+  }
   if (tilt) g.setTransform(ratio, 0, 0, ratio, 0, 0);
   if (!B.usedTech && st.turn?.kind === 'player') {
     g.font = font(17);
@@ -557,6 +588,7 @@ addEventListener('blur', () => {
   renderCaps();
 });
 document.addEventListener('visibilitychange', () => {
+  if (document.hidden && G) saveGame(G);
   if (document.hidden && screen === 'battle') pause();
 });
 
@@ -736,7 +768,15 @@ function syncSettings() {
   }
   $('mute').checked = S.mute;
   $('shake').checked = S.shake;
-  document.querySelectorAll('#judge button').forEach((b) => b.classList.toggle('on', b.dataset.judge === S.judge));
+  document.querySelectorAll('#speed button').forEach((b) =>
+  b.addEventListener('click', () => {
+    S.speed = b.dataset.speed;
+    saveSettings(S);
+    syncSettings();
+  }),
+);
+document.querySelectorAll('#judge button').forEach((b) => b.classList.toggle('on', b.dataset.judge === S.judge));
+  document.querySelectorAll('#speed button').forEach((b) => b.classList.toggle('on', b.dataset.speed === S.speed));
   $('copied').textContent = '';
 }
 document.querySelectorAll('#judge button').forEach((b) =>
@@ -815,6 +855,7 @@ function renderBase() {
     ${G.sp ? `<p class="sp">スキルポイント ${G.sp}（スキルで使える）</p>` : ''}
     <h3>武器</h3><ul class="weapons">${weapons}</ul>
     ${G.equip.armor || G.equip.acc.length ? `<h3>防具・アクセサリー</h3><div class="reward">${[G.equip.armor && ARMOR[G.equip.armor].name, ...G.equip.acc.map((a) => ACCS[a].name)].filter(Boolean).map((n) => `<span class="chip">${n}</span>`).join('')}</div>` : ''}
+    <h3>記録</h3><div class="st rec"><span>プレイ時間<b>${fmtTime(G.stats.playMs)}</b></span><span>勝った戦い<b>${G.stats.wins}</b></span><span>ジャストステップ<b>${G.stats.just}</b></span><span>パリィ<b>${G.stats.parry}</b></span><span>ブレイク<b>${G.stats.breaks}</b></span><span>最大コンボ<b>${G.stats.maxCombo}</b></span></div>
     <h3>素材</h3><ul class="mats">${mats.length ? mats.map(([id, n]) => `<li>${matName(id)}<b>×${n}</b></li>`).join('') : '<li class="dim">まだない（依頼で集める）</li>'}</ul>`;
   focusFirst($('base-menu'));
 }
@@ -980,8 +1021,7 @@ function frameHammer(now) {
         sfx.quench();
         if (!ev.ok) V.pops.push({ text: ev.off < 0 ? '離すのが早い' : '離すのが遅い', color: '#a9d8ff', x: laneX(ev.lane), y: 450, t0: t, size: 20 });
       } else if (ev.type === 'hold' && ev.ok) {
-        sfx.anvil(false);
-        V.pops.push({ text: '押さえた', color: '#ffe08a', x, y: 450, t0: t, size: 22 });
+        sfx.anvil(false); // 押さえている間は「S を押さえたまま…」が出る
       } else if (ev.type === 'strike' && ev.first) sfx.anvil(false);
     }
     if (h.done && !HM.endAt) {

@@ -10,8 +10,11 @@ export const DEFAULTS = Object.freeze({
   inputOffset: 0, // 押した時刻をずらす（＋なら早めに数える。遅れがちな人向け）
   audioOffset: 0, // 音を鳴らす時刻をずらす（＋なら早めに鳴らす）
   shake: true,
+  speed: 'normal', // normal・high（1.5倍）・extreme（2倍）。釣り合いはふつうで合わせる
   tune: {}, // 手触りのつまみ（DEFAULT_TUNE との違いだけ）
 });
+
+export const SPEEDS = { normal: 1, high: 1.5, extreme: 2 };
 
 export function loadSettings() {
   try {

@@ -191,6 +191,7 @@ export function drawHammer(g, h, t, V, info) {
   // 印（遠い物から）
   const vis = h.notes.filter((n) => n.T - t <= HAMMER.travel && (n.kind === 'long' ? n.T + n.dur > t - 120 && n.res !== 'good' && n.res !== 'ok' : !n.res || t - n.T < 0));
   vis.sort((a, b) => b.T - a.T);
+  let again = null;
   for (const n of vis) {
     if (n.res === 'miss') continue;
     if (n.kind === 'long') {
@@ -208,11 +209,8 @@ export function drawHammer(g, h, t, V, info) {
       g.beginPath();
       g.arc(p.x, p.y - 18, 50 + 70 * k, 0, Math.PI * 2);
       g.stroke();
-      g.fillStyle = '#ffe27a';
-      g.font = font(30, 900);
-      g.textAlign = 'center';
-      g.fillText('もう1回 J！', p.x, p.y - 80);
       g.restore();
+      again = p.x;
       continue;
     }
     const z = Math.max(-0.05, (n.T - t) / HAMMER.travel);
@@ -220,15 +218,23 @@ export function drawHammer(g, h, t, V, info) {
     ingot(g, p.x, p.y - 18 * p.s, p.s, n.kind, 1);
   }
   anvil(g, V, t);
+  // 文字は槌より上に、槌のあとで描く（隠れないように）
+  const say = (text, x, color) => {
+    g.save();
+    g.textAlign = 'center';
+    g.font = font(30, 900);
+    g.lineWidth = 6;
+    g.strokeStyle = 'rgba(20,10,40,0.85)';
+    g.strokeText(text, x, FY - 215);
+    g.fillStyle = color;
+    g.fillText(text, x, FY - 215);
+    g.restore();
+  };
+  if (again != null) say('もう1回 J！', again, '#ffe27a');
   if (h.holding) {
     const n = h.holding;
     const left = n.T + n.dur - t;
-    g.save();
-    g.textAlign = 'center';
-    g.font = font(26, 900);
-    g.fillStyle = left > 160 ? '#ffe08a' : '#6fd3ff';
-    g.fillText(left > 160 ? 'S を押さえたまま…' : 'いま離す！', laneX(n.lane), 560 - 170);
-    g.restore();
+    say(left > 160 ? 'S を押さえたまま…' : 'いま離す！', laneX(n.lane), left > 160 ? '#ffe08a' : '#6fd3ff');
   }
   // 火花
   for (const s of V.sparks) {
