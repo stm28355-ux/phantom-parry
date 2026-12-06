@@ -478,7 +478,7 @@ function showResult() {
   $('result-menu').innerHTML = menu.map(([a, l, k]) => `<button data-act="${a}"><b data-label="${l}">${l}</b><small>${k}</small></button>`).join('');
   const items = [
     [`${Math.round(st.t / 1000)}秒`, '時間'], [s.just, 'ジャスト'], [s.parry, 'パリィ'],
-    [s.step + s.guard, 'ステップ・ガード'], [s.hit, '被弾'], [s.maxCombo, '最大コンボ'],
+    [s.step + s.guard, 'ステップ・ガード'], [s.maxCombo, '最大コンボ'],
     [s.link, 'リンク'], [s.cut, 'カットイン'], [s.breaks, 'ブレイク'],
   ];
   $('result-stats').innerHTML = items.map(([v, l]) => `<div><b>${v}</b><span>${l}</span></div>`).join('');
@@ -976,8 +976,13 @@ function frameHammer(now) {
           const a = -Math.PI * (0.1 + 0.8 * ((i * 0.618) % 1));
           V.sparks.push({ x, y: 600, vx: Math.cos(a) * (0.6 + (i % 3) * 0.3), vy: Math.sin(a) * (0.8 + (i % 4) * 0.25), t0: t, c: good ? '#ffe27a' : '#ff9a3d' });
         }
-      } else if (ev.type === 'quench') sfx.quench();
-      else if (ev.type === 'hold' && ev.ok) sfx.anvil(false);
+      } else if (ev.type === 'quench') {
+        sfx.quench();
+        if (!ev.ok) V.pops.push({ text: ev.off < 0 ? '離すのが早い' : '離すのが遅い', color: '#a9d8ff', x: laneX(ev.lane), y: 450, t0: t, size: 20 });
+      } else if (ev.type === 'hold' && ev.ok) {
+        sfx.anvil(false);
+        V.pops.push({ text: '押さえた', color: '#ffe08a', x, y: 450, t0: t, size: 22 });
+      } else if (ev.type === 'strike' && ev.first) sfx.anvil(false);
     }
     if (h.done && !HM.endAt) {
       HM.endAt = now;
@@ -999,7 +1004,7 @@ function showHammerResult() {
   $('hres-note').innerHTML = up
     ? `<p class="next">出来栄えが ${starStr(before)} → <b>${starStr(x.stars)}</b>　威力 ×${tierMul(x.tier, x.stars).toFixed(2)}</p>`
     : `<p class="next">いまの ${starStr(x.stars)} を残す（威力 ×${tierMul(x.tier, x.stars).toFixed(2)}）</p>`;
-  const items = [[r.good, 'いい'], [r.ok, 'よし'], [r.miss, '逃した'], [r.whiff, '空振り'], [`${Math.round(r.ratio * 100)}%`, '出来'], [r.stars === 3 ? '85%〜' : r.stars === 2 ? '60%〜' : '〜60%', '★の線']];
+  const items = [[r.good, 'いい'], [r.ok, 'よし']];
   $('hres-stats').innerHTML = items.map(([v, l]) => `<div><b>${v}</b><span>${l}</span></div>`).join('');
   sfx.win();
   show('hres');

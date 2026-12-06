@@ -69,7 +69,7 @@ export function makeBot(profile, seed = 1) {
       }
       return;
     }
-    if (h.kind === 'wave') {
+    if (h.kind === 'wave' || h.kind === 'lowgrab') {
       const t = Math.max(earliest, h.T - P.lead - 40 + noise());
       push(t, 'jump');
       return;
@@ -151,7 +151,7 @@ export function makeBot(profile, seed = 1) {
           const known = P.knows || st.seen.has(a.id);
           // 列が分かってから決める（スラム・ウェーブは列に関係ないので、知っていれば先に決められる）
           if (!h.lanes) continue;
-          if (now < h.launch && !(known && (h.kind === 'slam' || h.kind === 'wave'))) continue;
+          if (now < h.launch && !(known && (h.kind === 'slam' || h.kind === 'wave' || h.kind === 'lowgrab'))) continue;
           planned.add(h);
           planHit(st, a, h, now);
         }

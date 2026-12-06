@@ -21,8 +21,9 @@ export const KUI = {
   wave: { color: '#ffd84d', label: 'ウェーブ', how: 'jump' },
   slam: { color: '#ff4d5e', label: 'スラム', how: 'guard' },
   grab: { color: '#c77dff', label: 'グラブ', how: 'moveOnly' },
+  lowgrab: { color: '#ff6fd8', label: '下段グラブ', how: 'jumpOnly' },
 };
-export const HOW_TEXT = { move: 'A・D で動く', jump: 'W で跳ぶ', guard: 'S で防ぐ', moveOnly: '動くだけ（防げない）' };
+export const HOW_TEXT = { move: 'A・D で動く', jump: 'W で跳ぶ', guard: 'S で防ぐ', moveOnly: '動くだけ（防げない）', jumpOnly: '跳ぶだけ（防げない）' };
 const OUT_UI = {
   just: { text: 'ジャスト！', color: '#ffe27a' },
   step: { text: 'ステップ', color: '#dfe6ff' },
@@ -195,6 +196,20 @@ export function kindIcon(g, kind, x, y, r, color) {
       g.closePath();
       g.fill();
       break;
+    case 'lowgrab':
+      g.fillRect(-r, r * 0.7, r * 2, r * 0.22);
+      g.beginPath();
+      g.ellipse(0, r * 0.45, r * 0.55, r * 0.3, 0, 0, Math.PI * 2);
+      g.fill();
+      g.lineWidth = r * 0.2;
+      for (let i = 0; i < 4; i++) {
+        const yy = r * 0.2 + i * r * 0.17;
+        g.beginPath();
+        g.moveTo(r * 0.3, yy);
+        g.lineTo(r * 0.95, yy - r * 0.35);
+        g.stroke();
+      }
+      break;
     case 'grab':
       g.beginPath();
       g.arc(0, r * 0.25, r * 0.5, 0, Math.PI * 2);
@@ -255,6 +270,24 @@ export function howIcon(g, how, x, y, r, color = '#fff') {
   } else if (how === 'guard') {
     shield(1);
     g.fill();
+  } else if (how === 'jumpOnly') {
+    g.translate(-r * 0.45, 0);
+    g.beginPath();
+    g.moveTo(0, r * 0.8);
+    g.lineTo(0, -r * 0.8);
+    g.moveTo(-r * 0.4, -r * 0.4);
+    g.lineTo(0, -r * 0.8);
+    g.lineTo(r * 0.4, -r * 0.4);
+    g.stroke();
+    g.translate(r * 1.25, 0);
+    shield(0.55);
+    g.lineWidth = Math.max(1.5, r * 0.14);
+    g.stroke();
+    g.strokeStyle = '#ff6b7a';
+    g.beginPath();
+    g.moveTo(-r * 0.6, -r * 0.6);
+    g.lineTo(r * 0.6, r * 0.6);
+    g.stroke();
   } else if (how === 'moveOnly') {
     g.translate(-r * 0.5, 0);
     arrow(0.8);
@@ -892,6 +925,27 @@ function drawHitShape(g, kind, lanes, z, t, tracking) {
       howIcon(g, 'guard', 640, a.y - hgt * 0.55, 14 * a.s, '#fff');
       break;
     }
+    case 'lowgrab':
+      for (const l of [0, 1, 2]) {
+        const p = proj(l - 1, z);
+        const s = p.s;
+        g.save();
+        g.translate(p.x, p.y - 4 * s);
+        g.globalAlpha *= 0.95;
+        g.beginPath();
+        g.ellipse(0, 0, 34 * s, 10 * s, 0, 0, Math.PI * 2);
+        g.fill();
+        g.lineWidth = 5 * s;
+        for (let i = 0; i < 4; i++) {
+          const x = (-24 + i * 16) * s;
+          g.beginPath();
+          g.moveTo(x, -4 * s);
+          g.lineTo(x + 6 * s, -20 * s + Math.sin(t / 45 + i) * 3 * s);
+          g.stroke();
+        }
+        g.restore();
+      }
+      break;
     case 'grab':
       for (const l of lanes) {
         const p = proj(l - 1, z);

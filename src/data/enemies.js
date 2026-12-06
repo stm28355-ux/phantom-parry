@@ -15,6 +15,7 @@ export const KIND = {
   wave: { name: 'ウェーブ', guard: true, jump: true },
   slam: { name: 'スラム', guard: true, jump: false, parryBreak: 2 },
   grab: { name: 'グラブ', guard: false, jump: false },
+  lowgrab: { name: '下段グラブ', guard: false, jump: true },
 };
 
 export const ARTS = {
@@ -63,6 +64,10 @@ export const ARTS = {
   cap_broadside: { name: 'いっせい砲火', kind: 'sweep', windup: 1000, hits: [{ at: 0, lanes: [0, 1], pow: 1 }, { at: 300, lanes: [1, 2], pow: 1 }, { at: 600, lanes: 'all', kind: 'wave', pow: 1 }], gap: 900 },
   cap_maelstrom: { name: '渦潮', kind: 'wave', windup: 950, hits: [{ at: 0, lanes: 'all', pow: 1 }, { at: 520, lanes: 'aim', kind: 'thrust', pow: 1.1 }, { at: 860, lanes: 'all', kind: 'wave', pow: 1 }], gap: 900 },
   cap_hook: { name: 'かぎ爪', kind: 'thrust', windup: 800, hits: [{ at: 0, lanes: 'home', pow: 1.3 }], after: 350 },
+  d_lowgrab: { name: '下段グラブ', kind: 'lowgrab', windup: 850, hits: [{ at: 0, lanes: 'all', pow: 1 }], after: 400 },
+  ghost_trip: { name: 'くさりの足払い', kind: 'lowgrab', windup: 900, hits: [{ at: 0, lanes: 'all', pow: 1.1 }], after: 350 },
+  eel_crawl: { name: 'そこ這い', kind: 'lowgrab', windup: 800, hits: [{ at: 0, lanes: 'all', pow: 1.1 }, { at: 560, lanes: 'aim', kind: 'thrust', pow: 1 }], after: 350 },
+  cap_drag: { name: 'いかり引き', kind: 'lowgrab', windup: 950, hits: [{ at: 0, lanes: 'all', pow: 1.2 }], gap: 900 },
   d_thrust: { name: 'スラスト', kind: 'thrust', windup: 800, hits: [{ at: 0, lanes: 'aim', pow: 1 }], after: 400 },
   d_sweep: { name: 'スイープ', kind: 'sweep', windup: 800, hits: [{ at: 0, lanes: 'aim2', pow: 1 }], after: 400 },
   d_wave: { name: 'ウェーブ', kind: 'wave', windup: 800, hits: [{ at: 0, lanes: 'all', pow: 1 }], after: 400 },
@@ -155,7 +160,7 @@ export const ENEMIES = {
     name: 'アンカーゴースト', rank: 'minion', region: 2, distance: 'mid',
     hp: 1050, atk: 17, def: 2, spd: 10, brkMax: 130, chain: 1, chainMax: 2,
     color: '#a8c0d8',
-    phases: [{ hpBelow: 1, rotation: ['ghost_swing', 'ghost_tide', 'ghost_chain', 'ghost_swing'] }],
+    phases: [{ hpBelow: 1, rotation: ['ghost_swing', 'ghost_tide', 'ghost_trip', 'ghost_chain', 'ghost_swing'] }],
   },
   tideeel: {
     name: 'タイドイール', rank: 'elite', region: 2, distance: 'mid',
@@ -163,7 +168,7 @@ export const ENEMIES = {
     color: '#5fd0c0',
     phases: [
       { hpBelow: 1, rotation: ['eel_bite', 'eel_wave', 'eel_coil', { art: 'eel_bite', windup: 1200 }] },
-      { hpBelow: 0.5, rotation: ['eel_coil', 'eel_bite', 'eel_wave', 'eel_coil', { art: 'eel_wave', windup: 600 }] },
+      { hpBelow: 0.5, rotation: ['eel_coil', 'eel_crawl', 'eel_wave', 'eel_coil', { art: 'eel_wave', windup: 600 }] },
     ],
   },
   buoyknight: {
@@ -180,7 +185,7 @@ export const ENEMIES = {
     hp: 4100, atk: 21, def: 3, spd: 17, brkMax: 220, chain: 2, chainMax: 4,
     color: '#3fb0a0',
     phases: [
-      { hpBelow: 1, rotation: ['eel_coil', 'eel_bite', { art: 'eel_wave', windup: 600 }, 'eel_coil'] },
+      { hpBelow: 1, rotation: ['eel_coil', 'eel_crawl', { art: 'eel_wave', windup: 600 }, 'eel_coil'] },
       { hpBelow: 0.5, rotation: ['eel_coil', { art: 'eel_bite', windup: 1300 }, 'eel_coil', 'eel_wave', 'eel_bite'] },
     ],
   },
@@ -199,14 +204,14 @@ export const ENEMIES = {
     color: '#b0e0ff',
     phases: [
       { hpBelow: 1, rotation: ['cap_cannon', 'cap_broadside', 'cap_hook', 'cap_cannon'] },
-      { hpBelow: 0.66, rotation: ['cap_maelstrom', 'cap_cannon', 'cap_broadside', { art: 'cap_hook', windup: 1300 }] },
-      { hpBelow: 0.33, rotation: ['cap_broadside', 'cap_maelstrom', { art: 'cap_cannon', windup: 600 }, 'cap_hook', 'cap_maelstrom'] },
+      { hpBelow: 0.66, rotation: ['cap_maelstrom', 'cap_drag', 'cap_broadside', { art: 'cap_hook', windup: 1300 }] },
+      { hpBelow: 0.33, rotation: ['cap_broadside', 'cap_drag', { art: 'cap_cannon', windup: 600 }, 'cap_hook', 'cap_maelstrom'] },
     ],
   },
   dummy: {
     name: 'トレーニングの人形', rank: 'minion', region: 0, distance: 'mid', training: true,
     hp: 9999, atk: 6, def: 0, spd: 12, brkMax: 120, chain: 3, chainMax: 3,
     color: '#c9b48a',
-    phases: [{ hpBelow: 1, rotation: ['d_thrust', 'd_sweep', 'd_wave', 'd_slam', 'd_grab', 'd_home'] }],
+    phases: [{ hpBelow: 1, rotation: ['d_thrust', 'd_sweep', 'd_wave', 'd_slam', 'd_grab', 'd_home', 'd_lowgrab'] }],
   },
 };

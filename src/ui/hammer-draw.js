@@ -116,6 +116,11 @@ function cards(g, h, t) {
       g.arc(x + cw / 2, y + 12, 9, 0, Math.PI * 2);
       g.fill();
     } else ingot(g, x + cw / 2, y + 30, n.kind === 'big' ? 0.36 : 0.42, n.kind, g.globalAlpha);
+    // 押し方
+    g.fillStyle = '#fff';
+    g.font = font(12, 800);
+    g.textAlign = 'center';
+    g.fillText(n.kind === 'tap' ? 'J' : n.kind === 'big' ? 'J 2回' : 'S 押さえる', x + cw / 2, y + 57);
     x += cw + 10;
   });
   g.restore();
@@ -192,11 +197,39 @@ export function drawHammer(g, h, t, V, info) {
       longBar(g, n, t, h.holding === n);
       continue;
     }
+    if (n.first) {
+      // もう1回：金床の上で待つ。輪が縮みきる前に J
+      const p = proj(n.lane - 1, 0);
+      const k = Math.max(0, 1 - (t - n.first.t) / HAMMER.bigGap);
+      ingot(g, p.x, p.y - 18, 1, 'big', 1);
+      g.save();
+      g.strokeStyle = '#fff';
+      g.lineWidth = 4;
+      g.beginPath();
+      g.arc(p.x, p.y - 18, 50 + 70 * k, 0, Math.PI * 2);
+      g.stroke();
+      g.fillStyle = '#ffe27a';
+      g.font = font(30, 900);
+      g.textAlign = 'center';
+      g.fillText('もう1回 J！', p.x, p.y - 80);
+      g.restore();
+      continue;
+    }
     const z = Math.max(-0.05, (n.T - t) / HAMMER.travel);
     const p = proj(n.lane - 1, z);
-    ingot(g, p.x, p.y - 18 * p.s, p.s, n.kind, n.first ? 0.6 : 1);
+    ingot(g, p.x, p.y - 18 * p.s, p.s, n.kind, 1);
   }
   anvil(g, V, t);
+  if (h.holding) {
+    const n = h.holding;
+    const left = n.T + n.dur - t;
+    g.save();
+    g.textAlign = 'center';
+    g.font = font(26, 900);
+    g.fillStyle = left > 160 ? '#ffe08a' : '#6fd3ff';
+    g.fillText(left > 160 ? 'S を押さえたまま…' : 'いま離す！', laneX(n.lane), 560 - 170);
+    g.restore();
+  }
   // 火花
   for (const s of V.sparks) {
     const k = (t - s.t0) / 420;
@@ -238,11 +271,9 @@ export function drawHammer(g, h, t, V, info) {
   g.font = font(16);
   g.textAlign = 'right';
   g.fillStyle = '#ffe27a';
-  g.fillText(`いい ${c.good}`, 1060, 76);
+  g.fillText(`いい ${c.good}`, 1150, 76);
   g.fillStyle = '#dfe6ff';
-  g.fillText(`よし ${c.ok}`, 1150, 76);
-  g.fillStyle = '#ff8a9a';
-  g.fillText(`逃した ${c.miss}`, 1244, 76);
+  g.fillText(`よし ${c.ok}`, 1244, 76);
   // 下：操作
   g.textAlign = 'center';
   g.font = font(16);

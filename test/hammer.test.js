@@ -82,3 +82,11 @@ test('鍛える：段は地域のボスで開き、素材を払う。打ち直�
   assert.equal(g.weapons.blade.stars, 2);
   assert.ok(Math.abs(playerFor(g).tierMul.blade - tierMul(2, 2)) < 1e-9);
 });
+
+test('打ち：長い印は届く少し前から押さえてよい', () => {
+  const { h } = play('wand', 2, (h) =>
+    perfectInputs(h, 0).map((i) => (i.k === 'hold' ? { ...i, t: i.t - 250 } : i)).sort((a, b) => a.t - b.t),
+  );
+  const longs = h.notes.filter((n) => n.kind === 'long');
+  assert.ok(longs.length > 0 && longs.every((n) => n.res === 'ok'), longs.map((n) => n.res).join());
+});
