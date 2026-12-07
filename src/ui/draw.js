@@ -5,6 +5,7 @@ import { laneAt, omen, hitZ, BLIZZARD_Z, liveArts, specLanes, mirrorAt, MIRROR_T
 import { WEAPONS, rangeMul, branchOf } from '../data/weapons.js';
 import { drawScenery, drawSide } from './region-bg.js';
 import { drawEnemyArt } from './enemy-art.js';
+import { poseOf, drawDrifter, tintLayer } from './player-art.js';
 
 export const W = 1280;
 export const H = 720;
@@ -1165,160 +1166,86 @@ export function jumpLift(st, t) {
   return 0;
 }
 
+// 自分の絵は裏の画面に描いてから写す（被弾の赤などを体の形だけにかぶせ、動いたときの残像にも使う）
+let PC = null;
+const PCW = 460;
+const PCH = 400;
+const POX = 230;
+const POY = 350;
 export function drawPlayer(g, st, t, V, guarding) {
   const p = st.player;
   const lift = jumpLift(st, t);
   const x = V.px;
   const y = FY + 2;
-  g.fillStyle = `rgba(0,0,0,${0.4 - lift / 400})`;
+  // 技：新しい技は、前の形から溜める。刃は続けて振ると左右へ往復
+  const cur = st.turn?.kind === 'player' ? st.turn.cur : null;
+  let tech = null;
+  if (cur && !cur.finale) {
+    const side = p.weapons[0] === cur.weapon ? 0 : 1;
+    if (V.techTok !== cur.tok) {
+      V.par = cur.chain > 0 && V.techW === cur.weapon ? ((V.par || 0) + (V.techHits || 1)) % 2 : 0;
+      V.techFrom = V.armPrev ? { ...V.armPrev[side] } : null;
+      V.techTok = cur.tok;
+      V.techW = cur.weapon;
+      V.techHits = cur.node.hitAt.length;
+    }
+    tech = { w: cur.weapon, hitAt: cur.node.hitAt, dur: cur.node.dur, el: t - cur.s, par: V.par || 0, from: V.techFrom, heal: !!cur.node.heal };
+  } else if (V.cut && t - V.cut.t >= 0 && t - V.cut.t < 520) {
+    tech = { w: V.cut.w, hitAt: [130], dur: 520, el: t - V.cut.t, par: 0, from: null, heal: !!V.cut.heal, cut: true };
+  }
+  const since = (k) => (V[k] != null && t >= V[k] ? t - V[k] : null);
+  const P = poseOf({
+    t,
+    weapons: p.weapons,
+    on: V.lastW,
+    lift,
+    guard: guarding && !tech,
+    parry: since('parryT'),
+    brace: since('braceT'),
+    hit: since('playerFlash'),
+    dx: (V.ptx ?? x) - x,
+    tech,
+    finale: cur?.finale ? t - cur.s : null,
+    result: st.result,
+    resEl: st.result ? t - (V.resT ?? t) : 0,
+  });
+  V.armPrev = P.arms;
+  const hop = P.hop || 0;
+  // 影
+  g.fillStyle = `rgba(0,0,0,${0.4 - (lift + hop) / 400})`;
   g.beginPath();
-  g.ellipse(x, y + 4, 36 * (1 - lift / 250), 10, 0, 0, Math.PI * 2);
+  g.ellipse(x, y + 4, 36 * (1 - (lift + hop) / 250), 10, 0, 0, Math.PI * 2);
   g.fill();
-  g.save();
-  g.translate(x, y - lift);
+  if (!PC) {
+    PC = document.createElement('canvas');
+    PC.width = PCW;
+    PC.height = PCH;
+  }
+  const c = PC.getContext('2d');
+  c.setTransform(1, 0, 0, 1, 0, 0);
+  c.clearRect(0, 0, PCW, PCH);
+  c.translate(POX, POY);
+  drawDrifter(c, P);
+  c.setTransform(1, 0, 0, 1, 0, 0);
+  tintLayer(c, P, PCW, PCH);
   const hitK = 1 - (t - V.playerFlash) / 220;
-  if (hitK > 0) g.translate(Math.sin(t / 12) * 6 * hitK, 0);
-  // 弓（背中の左）と剣（右手）
-  const w1 = p.weapons[0];
-  const w2 = p.weapons[1];
-  const active = V.lastW;
-  const drawW = (w, side) => {
-    const on = active === w;
+  const jx = hitK > 0 ? Math.sin(t / 12) * 6 * hitK : 0;
+  const top = y - lift - hop - POY;
+  // 横へ動いたときの残像
+  const dx = (V.ptx ?? x) - x;
+  if (Math.abs(dx) > 8) {
     g.save();
-    g.translate(side * 30, -64);
-    g.globalAlpha = on || !active ? 1 : 0.6;
-    if (w === 'bow') {
-      g.strokeStyle = WEAPONS.bow.color;
-      g.lineWidth = 4;
-      // 外側にふくらむ弓
-      const c0 = side < 0 ? 0.58 : -0.42;
-      const cx = side * -24;
-      g.beginPath();
-      g.arc(cx, 0, 40, c0 * Math.PI, (c0 + 0.84) * Math.PI);
-      g.stroke();
-      g.strokeStyle = 'rgba(240,240,220,0.8)';
-      g.lineWidth = 1.5;
-      g.beginPath();
-      g.moveTo(cx + 40 * Math.cos(c0 * Math.PI), 40 * Math.sin(c0 * Math.PI));
-      g.lineTo(cx + 40 * Math.cos((c0 + 0.84) * Math.PI), 40 * Math.sin((c0 + 0.84) * Math.PI));
-      g.stroke();
-    } else if (w === 'axe') {
-      g.strokeStyle = '#8a6a4a';
-      g.lineWidth = 6;
-      g.lineCap = 'round';
-      g.beginPath();
-      g.moveTo(0, 36);
-      g.lineTo(side * 10, -40);
-      g.stroke();
-      g.fillStyle = WEAPONS.axe.color;
-      g.beginPath();
-      g.moveTo(side * 10, -40);
-      g.quadraticCurveTo(side * 40, -44, side * 34, -14);
-      g.lineTo(side * 8, -22);
-      g.closePath();
-      g.fill();
-    } else if (w === 'wand') {
-      g.strokeStyle = '#b9a7e8';
-      g.lineWidth = 5;
-      g.lineCap = 'round';
-      g.beginPath();
-      g.moveTo(-side * 4, 40);
-      g.lineTo(side * 12, -46);
-      g.stroke();
-      glow(g, WEAPONS.wand.color, 14);
-      g.fillStyle = WEAPONS.wand.color;
-      g.beginPath();
-      for (let i = 0; i < 10; i++) {
-        const rad = i % 2 ? 6 : 14;
-        const ang = -Math.PI / 2 + (i * Math.PI) / 5 + Math.sin(t / 500) * 0.2;
-        g.lineTo(side * 12 + Math.cos(ang) * rad, -56 + Math.sin(ang) * rad);
-      }
-      g.closePath();
-      g.fill();
-      noGlow(g);
-    } else if (w === 'lance') {
-      g.strokeStyle = WEAPONS.lance.color;
-      g.lineWidth = 5;
-      g.lineCap = 'round';
-      g.beginPath();
-      g.moveTo(-side * 6, 50);
-      g.lineTo(side * 18, -62);
-      g.stroke();
-      g.fillStyle = '#ffffff';
-      g.beginPath();
-      g.moveTo(side * 18 + side * 4, -82);
-      g.lineTo(side * 18 - 7, -58);
-      g.lineTo(side * 18 + 9, -58);
-      g.closePath();
-      g.fill();
-    } else {
-      g.strokeStyle = WEAPONS.blade.color;
-      g.lineWidth = 6;
-      g.lineCap = 'round';
-      g.beginPath();
-      g.moveTo(0, 34);
-      g.lineTo(side * 14, -40);
-      g.stroke();
-      g.strokeStyle = '#6b5a3a';
-      g.lineWidth = 5;
-      g.beginPath();
-      g.moveTo(-8, 30);
-      g.lineTo(8, 32);
-      g.stroke();
+    for (const [f, al] of [[0.7, 0.12], [0.35, 0.26]]) {
+      g.globalAlpha = al;
+      g.drawImage(PC, x - dx * f - POX, top);
     }
     g.restore();
-  };
-  drawW(w1, -1);
-  drawW(w2, 1);
-  // マント
-  const cg = g.createLinearGradient(0, -80, 0, 0);
-  cg.addColorStop(0, '#2f5d84');
-  cg.addColorStop(1, '#1b3550');
-  g.fillStyle = cg;
-  g.beginPath();
-  g.moveTo(-32, 0);
-  g.quadraticCurveTo(-28, -50, -17, -76);
-  g.lineTo(17, -76);
-  g.quadraticCurveTo(28, -50, 32, 0);
-  g.quadraticCurveTo(0, 8, -32, 0);
-  g.fill();
-  g.strokeStyle = 'rgba(160,210,255,0.35)';
-  g.lineWidth = 2;
-  g.beginPath();
-  g.moveTo(0, -70);
-  g.lineTo(0, -4);
-  g.stroke();
-  // 頭巾
-  g.fillStyle = '#3a6f9c';
-  g.beginPath();
-  g.arc(0, -90, 21, 0, Math.PI * 2);
-  g.fill();
-  g.fillStyle = '#2a5378';
-  g.beginPath();
-  g.moveTo(-8, -108);
-  g.quadraticCurveTo(0, -128, 10, -116);
-  g.quadraticCurveTo(4, -110, 6, -104);
-  g.fill();
-  // マフラー
-  g.fillStyle = '#e8c25a';
-  rr(g, -19, -74, 38, 9, 4);
-  g.fill();
-  g.beginPath();
-  g.moveTo(10, -68);
-  g.quadraticCurveTo(26 + Math.sin(t / 160) * 5, -56, 22 + Math.sin(t / 130) * 6, -40);
-  g.lineTo(16, -44);
-  g.quadraticCurveTo(18, -56, 6, -66);
-  g.fill();
-  if (hitK > 0) {
-    g.globalCompositeOperation = 'lighter';
-    g.fillStyle = `rgba(255,60,80,${0.45 * hitK})`;
-    g.beginPath();
-    g.ellipse(0, -55, 40, 60, 0, 0, Math.PI * 2);
-    g.fill();
-    g.globalCompositeOperation = 'source-over';
   }
+  g.drawImage(PC, x + jx - POX, top);
   // 防ぐ：前に張る光の壁
   if (guarding) {
+    g.save();
+    g.translate(x, y - lift);
     glow(g, '#7fe8ff', 16);
     g.strokeStyle = '#9ff0ff';
     g.fillStyle = 'rgba(127,232,255,0.16)';
@@ -1332,8 +1259,8 @@ export function drawPlayer(g, st, t, V, guarding) {
     g.fill();
     g.stroke();
     noGlow(g);
+    g.restore();
   }
-  g.restore();
 }
 
 // リンクの輪：技が当たる敵の上で縮み、内側の輪に重なる瞬間がつなぎ目（目を敵の1か所に置けるように）

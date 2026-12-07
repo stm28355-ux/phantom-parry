@@ -250,10 +250,12 @@ function showOutcome(out, t, dmg) {
     V.bursts.push({ x: V.px, y: 540, t0: t, color: '#ff6b7a' });
     pop(`-${dmg}`, V.px, PLAYER_Y, '#ff6b7a', 30, 800, t);
   } else if (out === 'guard') {
+    V.braceT = t;
     pop(`ガード -${dmg}`, V.px, PLAYER_Y, ui.color, 22, 800, t);
   } else {
     pop(ui.text, V.px, PLAYER_Y, ui.color, out === 'step' ? 20 : 28, 800, t);
     if (out === 'parry') {
+      V.parryT = t;
       V.bursts.push({ x: V.px, y: 520, t0: t, color: '#7fe8ff' });
       shake(t, 4, 120);
     }
@@ -306,7 +308,7 @@ function handleEvents(bt) {
         sfx.tech(ev.w);
         V.lastW = ev.w;
         const N = WEAPONS[ev.w].techs[ev.node];
-        if (ev.w === 'bow') for (const h of N.hitAt) V.shots.push({ x: V.px - 24, y: 520, t0: ev.t + Math.max(0, h - 170), t1: ev.t + h, color: WEAPONS.bow.color });
+        if (ev.w === 'bow') for (const h of N.hitAt) V.shots.push({ x: V.px + (st.player.weapons[0] === 'bow' ? -34 : 34), y: 516, t0: ev.t + Math.max(0, h - 170), t1: ev.t + h, color: WEAPONS.bow.color });
         if (N.link != null && ev.chain < WEAPONS[ev.w].maxChain) sfx.linkTick(audioAt(ev.t + N.link, bt));
         break;
       }
@@ -330,6 +332,7 @@ function handleEvents(bt) {
         sfx.cut();
         V.enemyFlash = ev.t;
         V.lastW = ev.w;
+        V.cut = { t: ev.t, w: ev.w, heal: !!WEAPONS[ev.w].cut.find((c) => c.name === ev.name)?.heal };
         pop(`${ev.name} ${ev.dmg}`, 640, ENEMY_Y, '#ffd166', 26);
         pop(`ブレイク ＋${ev.brk}`, 640, ENEMY_Y + 32, '#fff3b0', 18);
         break;
@@ -369,9 +372,11 @@ function handleEvents(bt) {
         V.banner = { text: 'ようすが変わった…', color: '#c9a7ff', t0: ev.t, dur: 1300 };
         break;
       case 'win':
+        V.resT = ev.t;
         sfx.win();
         break;
       case 'lose':
+        V.resT = ev.t;
         sfx.lose();
         break;
     }
@@ -437,6 +442,7 @@ function frame(now) {
   // 自分の列（絵はなめらかに）
   const target = laneX(visLane(bt));
   V.px += (target - V.px) * (1 - Math.exp(-dt / 26));
+  V.ptx = target;
   const sp = shadowPlayer(bt);
   const guarding = sp.guard && !airAt(sp, bt);
   V.skip = B.skip;
