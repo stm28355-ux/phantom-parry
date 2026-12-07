@@ -213,6 +213,21 @@ export const sfx = {
     tone({ f: 784, f2: 1175, type: 'sine', dur: 0.25, vol: 0.12 });
     tone({ f: 1568, type: 'triangle', dur: 0.3, vol: 0.05, attack: 0.05 });
   },
+  // 鏡：左右が逆になる（きらりと上がる3音）
+  mirror(at) {
+    [1319, 1760, 2349].forEach((f, i) => tone({ at: at + i * 0.06, f, type: 'sine', dur: 0.35, vol: 0.07 }));
+    tone({ at, f: 660, f2: 990, type: 'triangle', dur: 0.3, vol: 0.05 });
+  },
+  // 割り込み：短い警告（2回）
+  alarm(at) {
+    tone({ at, f: 1245, type: 'square', dur: 0.07, vol: 0.06 });
+    tone({ at: at + 0.11, f: 1245, type: 'square', dur: 0.07, vol: 0.06 });
+  },
+  // 鏡の偽物が割れる
+  shatter(near) {
+    noise({ dur: 0.18, vol: near ? 0.16 : 0.07, f: 5200, q: 1.2, type: 'highpass' });
+    tone({ f: 2637, f2: 3136, type: 'sine', dur: 0.12, vol: near ? 0.06 : 0.03 });
+  },
   beat(at, accent) {
     tone({ at, f: accent ? 1760 : 1175, type: 'sine', dur: 0.05, vol: 0.12 });
   },

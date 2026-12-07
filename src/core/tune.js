@@ -23,6 +23,8 @@ export const DEFAULT_TUNE = Object.freeze({
   chainAdd: 0, // コンボの長さの上限に足す（砂時計）
   finaleMul: 1, // フィナーレの威力の掛け
   chimeBeat: 500, // 時の鐘：チク・タク・ゴーンの間（ms）
+  intrDelay: 500, // 割り込み：自分の番の始めから何 ms で溜め始める
+  actionsAdd: 0, // 自分の番の技の数に足す（女王の手鏡）
   travel: Object.freeze({ far: 1200, mid: 900, near: 600 }), // 届くまでの時間
 });
 

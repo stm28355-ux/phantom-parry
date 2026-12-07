@@ -1,7 +1,7 @@
 // ボット：指のずれを持たせた3人で戦いを最後まで回し、数字を測る。
 // 乱数は種から決まる（同じ種なら同じ結果）。ゲームの中には運はない。ずれはボットの指のぶれだけ。
 
-import { createBattle, advance, laneAt, airAt } from '../core/battle.js';
+import { createBattle, advance, laneAt, airAt, liveArts, mirrorAt } from '../core/battle.js';
 import { KIND } from '../data/enemies.js';
 import { WEAPONS, rangeMul } from '../data/weapons.js';
 
@@ -40,13 +40,14 @@ export function makeBot(profile, seed = 1) {
   const planned = new WeakSet();
   let turnRef = null;
   const noise = () => gauss(rng) * P.sigma;
-  const push = (t, k) => pending.push({ t, k });
+  const push = (t, k, x) => pending.push({ t, k, ...x });
+  // 動く：向き（-1 左・+1 右）を、その時の鏡に合わせたキーにする
+  const pushMove = (st, t, dir) => push(t, (dir < 0) !== mirrorAt(st, t) ? 'left' : 'right', { dir });
 
   // 予定している自分の列（まだ押していない入力も含めて）
   function futureLane(st) {
     let l = laneAt(st.player, Infinity);
-    for (const i of pending) if (i.k === 'left') l = Math.max(0, l - 1);
-    else if (i.k === 'right') l = Math.min(2, l + 1);
+    for (const i of pending) if (i.dir) l = Math.max(0, Math.min(2, l + i.dir));
     return l;
   }
 
@@ -57,7 +58,7 @@ export function makeBot(profile, seed = 1) {
     let earliest = known ? now : Math.max(now, h.launch + P.react);
     if (art.blizzard && !['slam', 'wave', 'lowgrab'].includes(h.kind)) earliest = Math.max(earliest, h.T - (h.T - h.launch - (h.pause?.ms || 0)) * 0.45 + 150);
     const lanes = h.lanes;
-    const others = st.turn.arts.flatMap((a) => a.hits).filter((x) => x !== h && !x.outcome && x.lanes && Math.abs(x.T - h.T) < 450);
+    const others = liveArts(st).flatMap((a) => a.hits).filter((x) => x !== h && !x.fake && !x.outcome && x.lanes && Math.abs(x.T - h.T) < 450);
     const cur = futureLane(st);
     const inDanger = lanes.includes(cur);
     // スラム・ウェーブ・ほかで、受け方を決める
@@ -98,9 +99,9 @@ export function makeBot(profile, seed = 1) {
       return;
     }
     let t = Math.max(earliest, h.T - P.lead + noise());
-    const dir = goal < cur ? 'left' : 'right';
+    const dir = goal < cur ? -1 : 1;
     for (let s = 0; s < Math.abs(goal - cur); s++) {
-      push(t, dir);
+      pushMove(st, t, dir);
       t += 45;
     }
   }
@@ -111,7 +112,7 @@ export function makeBot(profile, seed = 1) {
   function playerThink(st, now) {
     const tr = st.turn;
     const p = st.player;
-    if (pending.length) return;
+    if (pending.some((i) => i.tech)) return;
     const c = tr.cur;
     if (c) {
       if (c.finale || c.linked || c.failed || c.tok === linkTok) return;
@@ -121,12 +122,12 @@ export function makeBot(profile, seed = 1) {
       linkTok = c.tok;
       const base = p.weapons.indexOf(c.weapon) * 3;
       const k = c.nodeId === 'mend' ? 1 : seq[c.chain]; // ヒールはブレスへ
-      push(Math.max(now + 1, c.s + c.node.link + noise()), 'k' + (base + k));
+      push(Math.max(now + 1, c.s + c.node.link + noise()), 'k' + (base + k), { tech: true });
       return;
     }
     if (now < tr.busyUntil || tr.ending) return;
     if (P.finale && p.tp >= 100 && !tr.finale) {
-      push(now + 200 + Math.abs(noise()), 'finale');
+      push(now + 200 + Math.abs(noise()), 'finale', { tech: true });
       return;
     }
     if (tr.actions <= 0) return;
@@ -138,10 +139,10 @@ export function makeBot(profile, seed = 1) {
     // ワンドを持っていて HP が半分より下なら、ヒールから
     const wi = p.weapons.indexOf('wand');
     if (wi >= 0 && p.hp < p.maxHp * 0.5) {
-      push(now + 150 + Math.abs(noise()), 'k' + (wi * 3 + 1));
+      push(now + 150 + Math.abs(noise()), 'k' + (wi * 3 + 1), { tech: true });
       return;
     }
-    push(now + 150 + Math.abs(noise()), 'k' + (best.i * 3 + seq[0]));
+    push(now + 150 + Math.abs(noise()), 'k' + (best.i * 3 + seq[0]), { tech: true });
   }
 
   function think(st, now) {
@@ -151,21 +152,14 @@ export function makeBot(profile, seed = 1) {
       turnRef = tr;
       pending.length = 0;
     }
+    if (tr.kind === 'player') planHits(st, now);
     if (tr.kind === 'player') {
       playerThink(st, now);
       return;
     }
     if (tr.kind === 'enemy') {
+      planHits(st, now);
       for (const a of tr.arts) {
-        for (const h of a.hits) {
-          if (planned.has(h) || h.outcome) continue;
-          const known = P.knows || st.seen.has(a.id);
-          // 列が分かってから決める（スラム・ウェーブは列に関係ないので、知っていれば先に決められる）
-          if (!h.lanes) continue;
-          if (now < h.launch && !(known && (h.kind === 'slam' || h.kind === 'wave' || h.kind === 'lowgrab'))) continue;
-          planned.add(h);
-          planHit(st, a, h, now);
-        }
         if (P.cut && a.gapFrom != null && !a.cut && !planned.has(a) && now >= a.last - 200) {
           planned.add(a);
           const W = WEAPONS[st.player.weapons[0]];
@@ -173,6 +167,21 @@ export function makeBot(profile, seed = 1) {
           else if (st.player.tp >= W.cut[0].tp) push(a.gapFrom + 120 + Math.abs(noise()), 'k0');
         }
       }
+    }
+  }
+
+  // 当たりごとに受け方を決める（敵の番と、自分の番の割り込み）
+  function planHits(st, now) {
+    for (const a of liveArts(st)) {
+        for (const h of a.hits) {
+          if (planned.has(h) || h.outcome || h.fake) continue;
+          const known = P.knows || st.seen.has(a.id);
+          // 列が分かってから決める（スラム・ウェーブは列に関係ないので、知っていれば先に決められる）
+          if (!h.lanes) continue;
+          if (now < h.launch && !(known && (h.kind === 'slam' || h.kind === 'wave' || h.kind === 'lowgrab'))) continue;
+          planned.add(h);
+          planHit(st, a, h, now);
+        }
     }
   }
 
@@ -212,7 +221,7 @@ export function runBattle({ enemy = 'dozelamb', profile = 'normal', seed = 1, pl
 export function findClean(enemy, { phase = 0, rot = 0, tune, player } = {}) {
   const base = { enemy, start: 'enemy', phase, rot, tune, player: { spd: 0, ...player }, log: false, training: true };
   const probe = createBattle(base);
-  const hits = probe.turn.arts.flatMap((a) => a.hits.map((h) => ({ a: a.i, j: h.j, T: h.T, kind: h.kind }))).sort((x, y) => x.T - y.T);
+  const hits = probe.turn.arts.flatMap((a) => a.hits.filter((h) => !h.fake).map((h) => ({ a: a.i, j: h.j, T: h.T, kind: h.kind }))).sort((x, y) => x.T - y.T);
   const options = ['stay', 'lane0', 'lane1', 'lane2', 'jump', 'parry'];
 
   function run(choices) {
@@ -224,9 +233,9 @@ export function findClean(enemy, { phase = 0, rot = 0, tune, player } = {}) {
       if (c.startsWith('lane')) {
         const goal = Number(c[4]);
         let t = T - 100;
-        const dir = goal < lane ? 'left' : 'right';
+        const left = goal < lane;
         for (let s = 0; s < Math.abs(goal - lane); s++) {
-          inputs.push({ t, k: dir });
+          inputs.push({ t, k: left !== mirrorAt(probe, t) ? 'left' : 'right' });
           t += 20;
         }
         lane = goal;

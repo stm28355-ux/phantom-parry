@@ -6,6 +6,9 @@
 //   'aim2' … その列ともう1列（端なら内側、真ん中なら side の側）
 //   'all'  … 3列
 //   'home' … 自分の列を追い、届く homeLock ms 前に列が決まる
+//   'mir'  … 飛び出す瞬間の列の鏡写し（真ん中を軸に反対の列。真ん中にいれば side の側、ふだんは左）
+// 当たりのくせ：pause { at, ms }＝道のりの at で ms 止まる（フェイント）、shift { at, a, b }＝道のりの at まで a 倍の速さ・そこから b 倍、
+// fake＝鏡の偽物（色が薄く、当たらない）
 //   [0,1] … 決まった列（0=左 1=真ん中 2=右）
 // gap はアーツの後のギャップ（ms、カットインできる）。after はギャップがないときの間。
 
@@ -109,6 +112,33 @@ export const ARTS = {
   doll_grab: { name: 'ガラスの手', kind: 'grab', windup: 850, hits: [{ at: 0, lanes: 'aim', pow: 1.1 }, { at: 550, lanes: 'aim', pow: 1.1 }], after: 350 },
   doll_shake: { name: 'グローブ揺らし', kind: 'wave', windup: 900, hits: [{ at: 0, lanes: 'all', pow: 1 }, { at: 700, lanes: 'all', kind: 'slam', pow: 1.2 }], gap: 900 },
   doll_freeze: { name: '凍える時', kind: 'thrust', windup: 1000, hits: [{ at: 0, lanes: 'home', pow: 1.5, pause: { at: 0.5, ms: 700 } }], gap: 900 },
+  // ── 地域5 ミラーホール ──
+  shard_poke: { name: 'かけら突き', kind: 'thrust', windup: 650, hits: [{ at: 0, lanes: 'aim', pow: 0.9 }], after: 300 },
+  shard_twin: { name: 'ふたごの光', kind: 'thrust', windup: 800, hits: [{ at: 0, lanes: 'aim', fake: true }, { at: 0, lanes: 'mir', pow: 1 }], after: 350 },
+  shard_dart: { name: 'はやがけ', kind: 'thrust', windup: 750, hits: [{ at: 0, lanes: 'aim', pow: 1, shift: { at: 0.5, a: 0.6, b: 2 } }], after: 300 },
+  cat_paw: { name: 'ねこパンチ', kind: 'thrust', windup: 650, hits: [{ at: 0, lanes: 'aim', pow: 0.9 }, { at: 280, lanes: 'aim', pow: 0.9 }], after: 300 },
+  cat_mirror: { name: 'うつしみ', kind: 'sweep', windup: 850, hits: [{ at: 0, lanes: 'aim2', fake: true }, { at: 0, lanes: 'mir', side: 'R', pow: 1 }], gap: 900 },
+  cat_pounce: { name: 'とびかかり', kind: 'grab', windup: 850, hits: [{ at: 0, lanes: 'home', pow: 1.1 }], after: 350 },
+  candle_flick: { name: 'ゆらぎ火', kind: 'thrust', windup: 750, hits: [{ at: 0, lanes: 'aim', pow: 1, shift: { at: 0.6, a: 0.7, b: 2.2 } }], after: 300 },
+  candle_wave: { name: 'ろうの波', kind: 'wave', windup: 850, hits: [{ at: 0, lanes: 'all', pow: 1 }], after: 350 },
+  candle_drip: { name: 'したたり', kind: 'slam', windup: 1000, hits: [{ at: 0, lanes: 'all', pow: 1.2 }], gap: 900 },
+  jest_twin: { name: 'ふたり芸', kind: 'thrust', windup: 800, hits: [{ at: 0, lanes: 'aim', fake: true }, { at: 0, lanes: 'mir', pow: 1.1 }, { at: 450, lanes: 'aim', pow: 1 }], after: 350 },
+  jest_swap: { name: 'いれかわり', kind: 'sweep', windup: 850, hits: [{ at: 0, lanes: [0, 1], fake: true }, { at: 0, lanes: [1, 2], pow: 1.1 }], gap: 900 },
+  jest_pin: { name: 'ピン投げ', kind: 'thrust', windup: 900, hits: [{ at: 0, lanes: 'home', pow: 1.2, shift: { at: 0.4, a: 0.5, b: 1.8 } }], after: 350 },
+  jest_bow: { name: 'おじぎ', kind: 'slam', windup: 1100, hits: [{ at: 0, lanes: 'all', pow: 1.3 }], gap: 900 },
+  jest_pop: { name: 'びっくり箱', kind: 'thrust', windup: 700, hits: [{ at: 0, lanes: 'aim', pow: 1.1 }], after: 300 },
+  lynx_dash: { name: 'ガラスの駆け', kind: 'thrust', windup: 750, hits: [{ at: 0, lanes: 'aim', pow: 1.1, shift: { at: 0.5, a: 1.6, b: 0.6 } }], after: 350 },
+  lynx_claw: { name: 'ひっかき', kind: 'sweep', windup: 800, hits: [{ at: 0, lanes: [0, 1], pow: 1 }, { at: 420, lanes: [1, 2], pow: 1 }], after: 350 },
+  lynx_eye: { name: 'にらみ', kind: 'thrust', windup: 1000, hits: [{ at: 0, lanes: 'home', pow: 1.3 }], gap: 900 },
+  lynx_grab: { name: 'かみつき', kind: 'grab', windup: 850, hits: [{ at: 0, lanes: 'aim2', pow: 1.2 }], after: 350 },
+  lynx_snap: { name: 'すきまの爪', kind: 'thrust', windup: 650, hits: [{ at: 0, lanes: 'aim', pow: 1.1, shift: { at: 0.5, a: 0.7, b: 1.8 } }], after: 300 },
+  queen_shards: { name: 'かけらの雨', kind: 'thrust', windup: 750, hits: [{ at: 0, lanes: 'aim', pow: 0.9 }, { at: 320, lanes: 'aim', fake: true }, { at: 320, lanes: 'mir', pow: 0.9 }, { at: 640, lanes: 'aim', pow: 0.9 }], after: 350 },
+  queen_reflect: { name: 'はね返し', kind: 'sweep', windup: 850, hits: [{ at: 0, lanes: 'aim2', fake: true }, { at: 0, lanes: 'mir', side: 'R', pow: 1.1 }, { at: 500, lanes: 'aim', kind: 'thrust', pow: 1 }], gap: 900 },
+  queen_gaze: { name: 'まなざし', kind: 'thrust', windup: 1100, hits: [{ at: 0, lanes: 'home', pow: 1.4, shift: { at: 0.5, a: 0.6, b: 1.8 } }], gap: 900 },
+  queen_curtain: { name: '鏡のカーテン', kind: 'wave', windup: 900, hits: [{ at: 0, lanes: 'all', pow: 1 }, { at: 700, lanes: 'aim', kind: 'thrust', pow: 1, shift: { at: 0.5, a: 1, b: 1.6 } }], after: 350 },
+  queen_crown: { name: 'ティアラ落とし', kind: 'slam', windup: 1100, hits: [{ at: 0, lanes: 'all', pow: 1.3 }], gap: 900 },
+  queen_hand: { name: 'つかむ手', kind: 'grab', windup: 850, hits: [{ at: 0, lanes: 'aim', pow: 1.1 }, { at: 550, lanes: 'home', pow: 1.1 }], after: 350 },
+  queen_glint: { name: 'きらめく指', kind: 'thrust', windup: 650, hits: [{ at: 0, lanes: 'aim', pow: 1.1 }], after: 300 },
   doll_storm: { name: 'ふぶきの舞', kind: 'sweep', windup: 850, hits: [{ at: 0, lanes: [0, 1], pow: 1 }, { at: 400, lanes: [1, 2], pow: 1 }, { at: 800, lanes: 'aim', kind: 'grab', pow: 1.1 }], after: 350 },
   d_lowgrab: { name: 'アンクルグラブ', kind: 'lowgrab', windup: 850, hits: [{ at: 0, lanes: 'all', pow: 1 }], after: 400 },
   ghost_trip: { name: 'くさりの足払い', kind: 'lowgrab', windup: 900, hits: [{ at: 0, lanes: 'all', pow: 1.1 }], after: 350 },
@@ -382,6 +412,71 @@ export const ENEMIES = {
       { hpBelow: 1, rotation: ['doll_snow', 'doll_grab', 'doll_freeze', 'doll_snow'] },
       { hpBelow: 0.66, rotation: ['doll_storm', 'doll_shake', 'doll_freeze', 'doll_grab', { art: 'doll_snow', windup: 1200 }] },
       { hpBelow: 0.33, rotation: ['doll_shake', 'doll_storm', { art: 'doll_freeze', windup: 700 }, 'doll_grab', 'doll_snow', { art: 'doll_freeze', windup: 1500 }] },
+    ],
+  },
+  // ── 地域5 ミラーホール（割り込み＝interrupt：決まった番目の敵の番の後、自分の番の途中に1つ。鏡＝mirror：左右が逆） ──
+  shardsprite: {
+    name: 'シャードスプライト', rank: 'minion', region: 5, distance: 'near',
+    hp: 2800, atk: 30, def: 5, spd: 18, brkMax: 170, chain: 2, chainMax: 3,
+    color: '#cfe8ff',
+    phases: [{ hpBelow: 1, rotation: ['shard_poke', 'shard_twin', 'shard_dart', 'shard_poke'] }],
+  },
+  mirrorcat: {
+    name: 'ミラーキャット', rank: 'minion', region: 5, distance: 'near',
+    hp: 2900, atk: 30, def: 5, spd: 18, brkMax: 180, chain: 2, chainMax: 3,
+    color: '#d8d0f0',
+    phases: [{ hpBelow: 1, rotation: ['cat_paw', 'cat_mirror', 'cat_pounce', 'cat_paw'] }],
+  },
+  candleghost: {
+    name: 'キャンドルゴースト', rank: 'minion', region: 5, distance: 'mid',
+    hp: 2800, atk: 31, def: 5, spd: 14, brkMax: 170, chain: 2, chainMax: 3,
+    color: '#fff0c8',
+    phases: [{ hpBelow: 1, rotation: ['candle_flick', 'candle_wave', 'candle_flick', 'candle_drip'] }],
+  },
+  twinjester: {
+    name: 'ツインジェスター', rank: 'elite', region: 5, distance: 'near', interrupt: { every: 2, art: 'jest_pop' },
+    hp: 9000, atk: 72, def: 7, spd: 20, brkMax: 320, chain: 3, chainMax: 4,
+    color: '#ff9ac8',
+    phases: [
+      { hpBelow: 1, rotation: ['jest_twin', 'jest_pin', 'jest_swap', 'jest_bow'] },
+      { hpBelow: 0.5, rotation: ['jest_pin', 'jest_twin', { art: 'jest_swap', windup: 600 }, 'jest_bow', 'jest_twin'] },
+    ],
+  },
+  glasslynx: {
+    name: 'グラスリンクス', rank: 'elite', region: 5, distance: 'near', interrupt: { every: 3, art: 'lynx_snap' }, mirror: { every: 4 },
+    hp: 9200, atk: 75, def: 7, spd: 22, brkMax: 310, chain: 3, chainMax: 4,
+    color: '#a8e8f0',
+    phases: [
+      { hpBelow: 1, rotation: ['lynx_dash', 'lynx_claw', 'lynx_eye', 'lynx_grab'] },
+      { hpBelow: 0.5, rotation: ['lynx_grab', 'lynx_dash', { art: 'lynx_eye', windup: 700 }, 'lynx_claw', 'lynx_dash'] },
+    ],
+  },
+  twinjester_x: {
+    name: '荒ぶるツインジェスター', rank: 'elite', region: 5, distance: 'near', interrupt: { every: 2, art: 'jest_pop' }, mirror: { every: 3 },
+    hp: 9500, atk: 70, def: 8, spd: 22, brkMax: 340, chain: 3, chainMax: 4,
+    color: '#ff6aa8',
+    phases: [
+      { hpBelow: 1, rotation: ['jest_pin', 'jest_swap', 'jest_twin', { art: 'jest_bow', windup: 800 }] },
+      { hpBelow: 0.5, rotation: ['jest_twin', { art: 'jest_pin', windup: 650 }, 'jest_swap', 'jest_twin', 'jest_bow'] },
+    ],
+  },
+  glasslynx_x: {
+    name: '荒ぶるグラスリンクス', rank: 'elite', region: 5, distance: 'near', interrupt: { every: 2, art: 'lynx_snap' }, mirror: { every: 3 },
+    hp: 9800, atk: 88, def: 7, spd: 24, brkMax: 330, chain: 3, chainMax: 4,
+    color: '#6ad8e8',
+    phases: [
+      { hpBelow: 1, rotation: ['lynx_eye', 'lynx_dash', 'lynx_grab', { art: 'lynx_claw', windup: 600 }] },
+      { hpBelow: 0.5, rotation: ['lynx_dash', 'lynx_grab', { art: 'lynx_eye', windup: 650 }, 'lynx_dash', 'lynx_claw'] },
+    ],
+  },
+  mirrorqueen: {
+    name: 'ミラークイーン', rank: 'boss', region: 5, distance: 'near', interrupt: { every: 2, art: 'queen_glint' }, mirror: { every: 3 },
+    hp: 14400, atk: 54, def: 8, spd: 20, brkMax: 420, chain: 3, chainMax: 4,
+    color: '#e8e0ff',
+    phases: [
+      { hpBelow: 1, rotation: ['queen_shards', 'queen_reflect', 'queen_gaze', 'queen_crown'] },
+      { hpBelow: 0.66, rotation: ['queen_curtain', 'queen_hand', 'queen_reflect', 'queen_shards', { art: 'queen_gaze', windup: 800 }] },
+      { hpBelow: 0.33, interrupt: { every: 1, art: 'queen_glint' }, rotation: ['queen_reflect', 'queen_shards', { art: 'queen_crown', windup: 800 }, 'queen_hand', 'queen_curtain', { art: 'queen_gaze', windup: 1500 }] },
     ],
   },
   dummy: {

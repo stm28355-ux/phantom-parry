@@ -43,7 +43,7 @@ export function recordBattle(g, st) {
 export function migrate(raw) {
   const g = newGame();
   if (!raw || typeof raw !== 'object') return g;
-  return {
+  return openRegions({
     ...g,
     ...raw,
     v: SAVE_VERSION,
@@ -57,7 +57,17 @@ export function migrate(raw) {
     stats: { ...g.stats, ...(raw.stats || {}) },
     met: Array.isArray(raw.met) ? raw.met : metFromQuests(raw.quests || {}),
     test: raw.test || null,
-  };
+  });
+}
+
+// ボスの依頼をクリアした地域の次の地域を開く（あとから地域を足したとき、古い記録でも進めるように）
+function openRegions(g) {
+  for (const R of REGIONS) {
+    const last = R.quests[R.quests.length - 1];
+    const next = REGIONS.find((r) => r.id === R.id + 1);
+    if (next && g.quests[last.id]?.cleared && !g.regions.includes(next.id)) g.regions.push(next.id);
+  }
+  return g;
 }
 
 // 古い記録の「会った敵」：クリアした依頼の敵

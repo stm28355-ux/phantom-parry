@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createBattle, advance, omen, actionsFor, hitZ } from '../src/core/battle.js';
+import { createBattle, advance, omen, actionsFor, hitZ, laneAt, mirrorAt } from '../src/core/battle.js';
 import { ENEMIES, ARTS } from '../src/data/enemies.js';
 
 // トレーニングの相手を、敵の番から始める（並び：スラスト・スイープ・ウェーブ…）
@@ -354,4 +354,76 @@ test('吹雪：決まった番目のアーツに雪の印、札にも出る。�
   assert.ok(a);
   assert.ok(omen(st).some((c) => c.blizzard));
   assert.equal(st.turn.arts.filter((x) => x.blizzard).length, 1);
+});
+
+test('速さの変化：途中から速くなる分だけ届く時が変わり、位置はとぎれない', () => {
+  const st = createBattle({ enemy: 'shardsprite', start: 'enemy', rot: 2, player: { spd: 0, read: 6, hp: 9999 } });
+  const h = st.turn.arts.find((x) => x.id === 'shard_dart').hits[0];
+  const travel = st.tune.travel.near;
+  assert.ok(Math.abs(h.T - h.launch - travel * (0.5 / 0.6 + 0.5 / 2)) < 1e-6);
+  assert.ok(Math.abs(hitZ(h, h.launch) - 1) < 1e-9 && Math.abs(hitZ(h, h.T)) < 1e-9);
+  // 変わる所（道のりの半分）の前後で続いている
+  const t1 = h.launch + (travel * 0.5) / 0.6;
+  assert.ok(Math.abs(hitZ(h, t1 - 0.01) - 0.5) < 1e-3 && Math.abs(hitZ(h, t1 + 0.01) - 0.5) < 1e-3);
+});
+
+test('鏡の偽物：色の薄い方は当たらない。本物は鏡写しの列に来る', () => {
+  const st = createBattle({ enemy: 'shardsprite', start: 'enemy', rot: 1, player: { spd: 0, read: 6, hp: 9999 } });
+  const a = st.turn.arts.find((x) => x.id === 'shard_twin');
+  assert.ok(a.fakes && omen(st)[0].fakes);
+  advance(st, a.last + 200);
+  const [fake, real] = a.hits;
+  assert.deepEqual(fake.lanes, [1]); // 真ん中にいた
+  assert.deepEqual(real.lanes, [0]); // 鏡写し（真ん中なら左）
+  assert.equal(fake.outcome, 'fake');
+  assert.equal(st.stats.dmgTaken, 0);
+  // 怖がって左へ動くと、本物に当たる
+  const st2 = createBattle({ enemy: 'shardsprite', start: 'enemy', rot: 1, player: { spd: 0, read: 6, hp: 9999 } });
+  const b = st2.turn.arts.find((x) => x.id === 'shard_twin');
+  advance(st2, b.last + 200, [{ t: b.hits[0].T - 150, k: 'left' }]);
+  assert.equal(b.hits[1].outcome, 'hit');
+});
+
+test('鏡：印のアーツの間は A・D の向きが逆になる', () => {
+  const st = createBattle({ enemy: 'glasslynx', start: 'enemy', rot: 3, player: { spd: 0, read: 6, hp: 9999 }, training: true });
+  const a = st.turn.arts[0];
+  assert.ok(a.mirror && omen(st)[0].mirror);
+  assert.ok(!mirrorAt(st, a.start - 1) && mirrorAt(st, a.start + 1));
+  advance(st, a.start + 20, [{ t: a.start + 10, k: 'left' }]);
+  assert.equal(laneAt(st.player, Infinity), 2); // 左を押して右へ
+  const b = st.turn.arts[1];
+  assert.ok(!b.mirror);
+  advance(st, b.start + 20, [{ t: b.start + 10, k: 'left' }]);
+  assert.equal(laneAt(st.player, Infinity), 1); // 鏡の後はふつう
+});
+
+test('割り込み：決まった番目の敵の番の後、自分の番の途中に攻撃が来る。札は先に出て、番は割り込みが済んでから終わる', () => {
+  const st = createBattle({ enemy: 'twinjester', start: 'enemy', player: { spd: 0, read: 6, hp: 9999 }, training: true });
+  assert.ok(!omen(st).some((c) => c.intr)); // 1回目の後はない
+  advance(st, st.turn.end + 1);
+  assert.equal(st.turn.kind, 'player');
+  assert.equal(st.turn.intr, null);
+  advance(st, st.t + 10, [{ t: st.t + 5, k: 'pass' }]);
+  advance(st, st.t + 400);
+  assert.equal(st.turn.kind, 'enemy');
+  const cards = omen(st);
+  assert.ok(cards[cards.length - 1].intr); // 2回目の後に来る（札の最後）
+  advance(st, st.turn.end + 1);
+  const tr = st.turn;
+  assert.equal(tr.kind, 'player');
+  assert.equal(tr.intr.id, 'jest_pop');
+  assert.ok(omen(st)[0].intr);
+  const before = st.stats.dmgTaken;
+  // すぐ番を飛ばしても、割り込みが済むまで自分の番のまま
+  advance(st, tr.start + 10, [{ t: tr.start + 5, k: 'pass' }]);
+  advance(st, tr.intr.hits[0].T - 10);
+  assert.equal(st.turn, tr);
+  advance(st, tr.intr.last + 400);
+  assert.ok(st.stats.dmgTaken > before); // 動かなかったので当たった
+  assert.notEqual(st.turn, tr);
+});
+
+test('女王の手鏡：自分の番の技が1つ多い', () => {
+  const st = createBattle({ enemy: 'dozelamb', player: { spd: 10, tuneAdd: { actionsAdd: 1 } } });
+  assert.equal(st.turn.actions, actionsFor(10) + 1);
 });

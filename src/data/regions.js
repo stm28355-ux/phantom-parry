@@ -156,6 +156,41 @@ export const REGIONS = [
       },
     ],
   },
+  {
+    id: 5,
+    name: 'ミラーホール',
+    dream: '鏡の広間',
+    material: 'mirror_silver',
+    bossMat: 'queen_tiara',
+    color: '#e8e0ff',
+    quests: [
+      {
+        id: 'r5q1', name: '鏡の玄関', text: '鏡ばかりの広間。どれが本当の道か分からない。笑い声が二重に響いている。',
+        battles: ['shardsprite', 'mirrorcat', 'shardsprite', 'twinjester'],
+        medals: [{ kind: 'nohit' }, { kind: 'parry', n: 8 }, { kind: 'time', sec: 360 }],
+      },
+      {
+        id: 'r5q2', name: 'ガラスの回廊', text: '細い回廊を、ガラスの山猫が見張っている。目が合うと、どこまでも追ってくる。',
+        battles: ['mirrorcat', 'candleghost', 'mirrorcat', 'glasslynx'],
+        medals: [{ kind: 'nohit' }, { kind: 'parry', n: 8 }, { kind: 'time', sec: 360 }],
+      },
+      {
+        id: 'r5q3', name: 'ろうそくの間', text: 'ろうそくの火が鏡に映って、百にも見える。道化が荒ぶって、鏡の左右を入れ替えている。',
+        battles: ['candleghost', 'shardsprite', 'twinjester_x'],
+        medals: [{ kind: 'nohit' }, { kind: 'parry', n: 9 }, { kind: 'time', sec: 390 }],
+      },
+      {
+        id: 'r5q4', name: '割れた鏡の部屋', text: '割れた鏡のかけらが宙に浮かぶ部屋。山猫が荒ぶっている。',
+        battles: ['shardsprite', 'candleghost', 'mirrorcat', 'glasslynx_x'],
+        medals: [{ kind: 'nohit' }, { kind: 'parry', n: 9 }, { kind: 'time', sec: 390 }],
+      },
+      {
+        id: 'r5q5', name: '鏡の女王', text: '広間の奥の大きな鏡に、女王が住んでいる。鏡に映る顔ばかり見ていて、本当の顔を思い出せないらしい。',
+        battles: ['mirrorcat', 'shardsprite', 'candleghost', 'mirrorqueen'],
+        medals: [{ kind: 'nohit' }, { kind: 'parry', n: 10 }, { kind: 'time', sec: 450 }],
+      },
+    ],
+  },
 ];
 
 // 素材の名前（画面に出す）
@@ -176,6 +211,10 @@ export const MATERIALS = {
   bear_fur: { name: '白熊の毛皮', region: 4 },
   aurora_tail: { name: 'オーロラの尾', region: 4 },
   globe_shard: { name: 'グローブのかけら', region: 4 },
+  mirror_silver: { name: '鏡の銀', region: 5 },
+  jester_bell: { name: '道化の鈴', region: 5 },
+  lynx_glass: { name: 'ガラスの瞳', region: 5 },
+  queen_tiara: { name: '女王のティアラ', region: 5 },
 };
 
 // 敵を倒したときの素材（運なし：決まった物が決まった数）
@@ -212,6 +251,14 @@ export const DROPS = {
   glacierbear_x: { bear_fur: 2 },
   aurorafox_x: { aurora_tail: 2 },
   frostdoll: { globe_shard: 2 },
+  shardsprite: { mirror_silver: 2 },
+  mirrorcat: { mirror_silver: 2 },
+  candleghost: { mirror_silver: 2 },
+  twinjester: { jester_bell: 1 },
+  glasslynx: { lynx_glass: 1 },
+  twinjester_x: { jester_bell: 2 },
+  glasslynx_x: { lynx_glass: 2 },
+  mirrorqueen: { queen_tiara: 2 },
 };
 
 export function findQuest(id) {

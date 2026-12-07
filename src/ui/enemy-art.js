@@ -2038,11 +2038,576 @@ export const ENEMY_ART = {
     g.fillStyle = 'rgba(160,220,255,0.9)';
     ell(g, 9, -124 + fy + ((t / 900) % 1) * 6, 2, 3);
   },
+  // ── 地域5 ミラーホール ──
+  shardsprite(g, t, ws, color) {
+    const up = ws?.phase === 'windup' ? ws.k : ws?.phase === 'release' ? 1 - ws.k : 0;
+    const fy = -58 + Math.sin(t / 420) * 6;
+    g.save();
+    g.translate(0, fy);
+    // ガラスの羽（薄く光る）
+    for (const s of [-1, 1]) {
+      g.save();
+      g.rotate(s * (0.5 + 0.12 * Math.sin(t / 130)));
+      const wg = g.createLinearGradient(0, 0, s * 54, -20);
+      wg.addColorStop(0, 'rgba(230,245,255,0.75)');
+      wg.addColorStop(1, 'rgba(190,220,255,0.15)');
+      g.fillStyle = wg;
+      g.beginPath();
+      g.moveTo(0, -4);
+      g.quadraticCurveTo(s * 44, -42, s * 56, -10);
+      g.quadraticCurveTo(s * 36, 6, 0, 4);
+      g.fill();
+      g.strokeStyle = 'rgba(255,255,255,0.6)';
+      g.lineWidth = 1.2;
+      g.stroke();
+      g.restore();
+    }
+    // 結晶の体（ひし形、面ごとに明るさを変える）
+    const R = 30;
+    const faces = [
+      [[0, -R * 1.35], [-R, 0], [0, 0], 0.45],
+      [[0, -R * 1.35], [R, 0], [0, 0], 0.15],
+      [[-R, 0], [0, R * 1.1], [0, 0], -0.05],
+      [[R, 0], [0, R * 1.1], [0, 0], -0.25],
+    ];
+    if (up > 0) glow(g, '#bfe6ff', 20 * up);
+    for (const [a, b, c, k] of faces) {
+      g.fillStyle = shade(color, k);
+      g.beginPath();
+      g.moveTo(a[0], a[1]);
+      g.lineTo(b[0], b[1]);
+      g.lineTo(c[0], c[1]);
+      g.closePath();
+      g.fill();
+    }
+    g.shadowBlur = 0;
+    g.strokeStyle = 'rgba(255,255,255,0.7)';
+    g.lineWidth = 1.5;
+    g.beginPath();
+    g.moveTo(0, -R * 1.35);
+    g.lineTo(-R, 0);
+    g.lineTo(0, R * 1.1);
+    g.lineTo(R, 0);
+    g.closePath();
+    g.stroke();
+    // 光の筋
+    g.fillStyle = 'rgba(255,255,255,0.8)';
+    g.beginPath();
+    g.moveTo(-6, -30);
+    g.lineTo(-16, -8);
+    g.lineTo(-12, -8);
+    g.lineTo(-3, -30);
+    g.fill();
+    // 顔
+    sleepyEyes(g, 9, -4, 4, '#3a4a7a');
+    blush(g, 15, 3, 3.5);
+    g.fillStyle = '#5a6a9a';
+    ell(g, 0, 6, 2.5, 1.6);
+    // まわりを回るかけら（溜めで寄る）
+    for (let i = 0; i < 4; i++) {
+      const a = t / 600 + (i * Math.PI) / 2;
+      const r = 52 - 24 * up;
+      g.save();
+      g.translate(Math.cos(a) * r, Math.sin(a) * r * 0.45 - 4);
+      g.rotate(a);
+      g.fillStyle = i % 2 ? '#ffffff' : '#bfe0ff';
+      g.beginPath();
+      g.moveTo(0, -7);
+      g.lineTo(4, 0);
+      g.lineTo(0, 7);
+      g.lineTo(-4, 0);
+      g.closePath();
+      g.fill();
+      g.restore();
+    }
+    g.restore();
+  },
+
+  mirrorcat(g, t, ws, color) {
+    const up = ws?.phase === 'windup' ? ws.k : ws?.phase === 'release' ? 1 - ws.k : 0;
+    const body = (alpha, dx) => {
+      g.save();
+      g.globalAlpha = alpha;
+      g.translate(dx, 0);
+      // しっぽ
+      g.strokeStyle = shade(color, -0.1);
+      g.lineWidth = 9;
+      g.lineCap = 'round';
+      g.beginPath();
+      g.moveTo(24, -14);
+      g.quadraticCurveTo(52, -20 + 6 * Math.sin(t / 400), 44, -52);
+      g.stroke();
+      // 体
+      const bg = g.createLinearGradient(-30, -70, 30, -10);
+      bg.addColorStop(0, '#ffffff');
+      bg.addColorStop(0.45, color);
+      bg.addColorStop(1, shade(color, -0.25));
+      g.fillStyle = bg;
+      ell(g, 0, -30, 30, 28);
+      // 前足（溜めで右前足を上げる）
+      g.fillStyle = shade(color, 0.2);
+      ell(g, -12, -5, 9, 6);
+      g.save();
+      g.translate(12, -10 - 26 * up);
+      ell(g, 0, 5, 9, 6 + 4 * up);
+      g.restore();
+      // 頭
+      g.fillStyle = shade(color, 0.15);
+      ell(g, 0, -66, 25, 21);
+      for (const s of [-1, 1]) {
+        g.beginPath();
+        g.moveTo(s * 22, -72);
+        g.lineTo(s * 18, -98);
+        g.lineTo(s * 6, -82);
+        g.closePath();
+        g.fill();
+      }
+      g.fillStyle = '#ffc6dc';
+      for (const s of [-1, 1]) {
+        g.beginPath();
+        g.moveTo(s * 18, -78);
+        g.lineTo(s * 16, -92);
+        g.lineTo(s * 10, -82);
+        g.closePath();
+        g.fill();
+      }
+      // 鏡のつや（斜めの光）
+      g.fillStyle = 'rgba(255,255,255,0.55)';
+      g.beginPath();
+      g.moveTo(-20, -40);
+      g.lineTo(-8, -54);
+      g.lineTo(-2, -50);
+      g.lineTo(-14, -34);
+      g.closePath();
+      g.fill();
+      // 顔
+      sleepyEyes(g, 9, -66, 4.5, '#4a3a6a');
+      blush(g, 15, -59, 4);
+      g.fillStyle = '#ff9fc0';
+      ell(g, 0, -60, 2.5, 2);
+      g.strokeStyle = '#6a5a8a';
+      g.lineWidth = 1;
+      for (const s of [-1, 1]) {
+        g.beginPath();
+        g.moveTo(s * 10, -58);
+        g.lineTo(s * 26, -60);
+        g.stroke();
+      }
+      g.restore();
+    };
+    // 鏡写しの影（少しずれて薄く）
+    body(0.25, -18 + 4 * Math.sin(t / 500));
+    body(1, 0);
+  },
+
+  candleghost(g, t, ws, color) {
+    const up = ws?.phase === 'windup' ? ws.k : ws?.phase === 'release' ? 1 - ws.k : 0;
+    const fy = Math.sin(t / 600) * 5;
+    g.save();
+    g.translate(0, fy);
+    // おばけの体（すそがゆれる）
+    const bg = g.createLinearGradient(0, -110, 0, -10);
+    bg.addColorStop(0, '#ffffff');
+    bg.addColorStop(1, 'rgba(230,220,255,0.75)');
+    g.fillStyle = bg;
+    g.beginPath();
+    g.moveTo(-34, -60);
+    g.quadraticCurveTo(-36, -104, 0, -106);
+    g.quadraticCurveTo(36, -104, 34, -60);
+    g.lineTo(34, -26);
+    for (let i = 0; i <= 4; i++) {
+      const x = 34 - i * 17;
+      g.quadraticCurveTo(x - 8, -12 + 6 * Math.sin(t / 200 + i), x - 17, -24);
+    }
+    g.closePath();
+    g.fill();
+    // 頭のろうそく
+    g.fillStyle = color;
+    rr(g, -10, -134, 20, 30, 4);
+    g.fill();
+    g.fillStyle = '#ffffff';
+    ell(g, -4, -112, 3, 6);
+    g.fillStyle = shade(color, -0.1);
+    ell(g, 6, -106, 4, 7);
+    // 炎（溜めで大きく）
+    const fh = 18 + 16 * up + 3 * Math.sin(t / 70);
+    glow(g, '#ffb347', 18 + 14 * up);
+    const fg = g.createRadialGradient(0, -136 - fh * 0.3, 2, 0, -136 - fh * 0.4, fh);
+    fg.addColorStop(0, '#fff6d0');
+    fg.addColorStop(0.5, '#ffc04a');
+    fg.addColorStop(1, 'rgba(255,120,60,0)');
+    g.fillStyle = fg;
+    g.beginPath();
+    g.moveTo(0, -136 - fh);
+    g.quadraticCurveTo(10, -140, 0, -132);
+    g.quadraticCurveTo(-10, -140, 0, -136 - fh);
+    g.fill();
+    ell(g, 0, -140, 8 + 4 * up, 10 + 6 * up);
+    g.shadowBlur = 0;
+    // 腕（燭台を持つように）
+    g.fillStyle = 'rgba(245,240,255,0.9)';
+    for (const s of [-1, 1]) {
+      g.save();
+      g.translate(s * 30, -60);
+      g.rotate(s * (0.9 - 0.7 * up));
+      ell(g, 0, 12, 7, 15);
+      g.restore();
+    }
+    // 顔
+    sleepyEyes(g, 10, -74, 5, '#4a4a6a');
+    blush(g, 17, -66, 4.5);
+    g.fillStyle = '#6a6a8a';
+    ell(g, 0, -64, 3, 2);
+    // したたるろう
+    g.fillStyle = color;
+    const k = (t / 1600) % 1;
+    ell(g, 8, -104 + k * 30, 2.5, 3.5);
+    g.restore();
+  },
+
+  twinjester(g, t, ws, color) {
+    const up = ws?.phase === 'windup' ? ws.k : ws?.phase === 'release' ? 1 - ws.k : 0;
+    const bob = Math.abs(Math.sin(t / 300)) * 4;
+    const dark = '#6a4aa8';
+    // お手玉（いつもは頭の上で回る、溜めで手に集まる）
+    for (let i = 0; i < 3; i++) {
+      const a = t / 380 + (i * Math.PI * 2) / 3;
+      const r = 40 * (1 - up);
+      g.fillStyle = ['#ffd166', '#7fd6ff', '#ff8fc8'][i];
+      ell(g, Math.cos(a) * r + 44 * up, -170 + Math.sin(a) * r * 0.5 + 90 * up, 7, 7);
+    }
+    g.save();
+    g.translate(0, -bob);
+    // 足（左右で色違い）
+    g.fillStyle = color;
+    rr(g, -20, -40, 14, 40, 6);
+    g.fill();
+    g.fillStyle = dark;
+    rr(g, 6, -40, 14, 40, 6);
+    g.fill();
+    for (const [x, c] of [[-14, dark], [14, color]]) {
+      g.fillStyle = c;
+      g.beginPath();
+      g.moveTo(x - 10, 0);
+      g.quadraticCurveTo(x + 2, -8, x + 16 * Math.sign(x), -10);
+      g.lineTo(x + 6 * Math.sign(x), 0);
+      g.closePath();
+      g.fill();
+    }
+    // 胴（右と左で色違い、ひし形の模様）
+    g.save();
+    g.beginPath();
+    g.moveTo(-30, -40);
+    g.quadraticCurveTo(-36, -84, -22, -104);
+    g.lineTo(22, -104);
+    g.quadraticCurveTo(36, -84, 30, -40);
+    g.closePath();
+    g.clip();
+    g.fillStyle = color;
+    g.fillRect(-40, -110, 40, 72);
+    g.fillStyle = dark;
+    g.fillRect(0, -110, 40, 72);
+    g.fillStyle = 'rgba(255,255,255,0.3)';
+    for (let i = 0; i < 3; i++) {
+      for (const s of [-1, 1]) {
+        const cx = s * 14;
+        const cy = -52 - i * 20;
+        g.beginPath();
+        g.moveTo(cx, cy - 8);
+        g.lineTo(cx + 6, cy);
+        g.lineTo(cx, cy + 8);
+        g.lineTo(cx - 6, cy);
+        g.closePath();
+        g.fill();
+      }
+    }
+    g.restore();
+    // えり（ぎざぎざ）
+    g.fillStyle = '#f4efe2';
+    g.beginPath();
+    for (let i = 0; i <= 8; i++) {
+      const x = -28 + i * 7;
+      g.lineTo(x, i % 2 ? -98 : -110);
+    }
+    g.lineTo(28, -104);
+    g.lineTo(-28, -104);
+    g.closePath();
+    g.fill();
+    // 腕：左手に仮面の棒、右手を溜めで上げる
+    g.fillStyle = color;
+    g.save();
+    g.translate(-28, -96);
+    g.rotate(0.5);
+    rr(g, -5, 0, 10, 34, 5);
+    g.fill();
+    g.restore();
+    g.save();
+    g.translate(-46, -64);
+    g.strokeStyle = '#d9a441';
+    g.lineWidth = 3;
+    g.beginPath();
+    g.moveTo(0, 0);
+    g.lineTo(-6, -30);
+    g.stroke();
+    // 仮面（もう1人の顔、ほほえみ）
+    g.fillStyle = '#ffffff';
+    ell(g, -7, -42, 14, 16);
+    g.fillStyle = dark;
+    for (const s of [-1, 1]) ell(g, -7 + s * 5, -45, 3, 4.5);
+    g.strokeStyle = dark;
+    g.lineWidth = 2;
+    g.beginPath();
+    g.arc(-7, -38, 6, 0.15 * Math.PI, 0.85 * Math.PI);
+    g.stroke();
+    g.restore();
+    g.fillStyle = dark;
+    g.save();
+    g.translate(28, -96);
+    g.rotate(-0.5 - 1.8 * up);
+    rr(g, -5, 0, 10, 34, 5);
+    g.fill();
+    g.restore();
+    // 頭
+    g.fillStyle = '#fbeef2';
+    ell(g, 0, -124, 20, 20);
+    // 帽子（2つにわかれ、先に鈴）
+    for (const s of [-1, 1]) {
+      g.fillStyle = s < 0 ? color : dark;
+      g.beginPath();
+      g.moveTo(0, -140);
+      g.quadraticCurveTo(s * 14, -170, s * 40, -156 + 4 * Math.sin(t / 300 + s));
+      g.quadraticCurveTo(s * 22, -146, s * 18, -132);
+      g.closePath();
+      g.fill();
+      g.fillStyle = '#ffd166';
+      ell(g, s * 40, -156 + 4 * Math.sin(t / 300 + s), 5, 5);
+    }
+    g.fillStyle = '#f4efe2';
+    rr(g, -20, -142, 40, 8, 4);
+    g.fill();
+    // 顔（眠そう・ほおに星）
+    sleepyEyes(g, 7, -124, 4, '#4a3a6a');
+    blush(g, 12, -117, 3.5);
+    g.fillStyle = '#ff8fc8';
+    star(g, 13, -128, 3);
+    g.strokeStyle = '#8a4a7a';
+    g.lineWidth = 1.6;
+    g.beginPath();
+    g.arc(0, -117, 4, 0.15 * Math.PI, 0.85 * Math.PI);
+    g.stroke();
+    g.restore();
+  },
+
+  glasslynx(g, t, ws, color) {
+    const up = ws?.phase === 'windup' ? ws.k : ws?.phase === 'release' ? 1 - ws.k : 0;
+    const crouch = 6 * up;
+    g.save();
+    g.translate(0, crouch);
+    // しっぽ（短い）
+    g.fillStyle = shade(color, -0.1);
+    ell(g, -40, -54, 10, 7, -0.6);
+    // 足
+    for (const x of [-26, -12, 14, 28]) {
+      const lg = g.createLinearGradient(0, -34, 0, 0);
+      lg.addColorStop(0, shade(color, 0.1));
+      lg.addColorStop(1, shade(color, -0.2));
+      g.fillStyle = lg;
+      rr(g, x - 5, -34, 10, 34 - crouch, 5);
+      g.fill();
+    }
+    // 体（ガラス：中が少し透ける）
+    g.globalAlpha = 0.92;
+    const bg = g.createLinearGradient(-40, -76, 40, -26);
+    bg.addColorStop(0, '#ffffff');
+    bg.addColorStop(0.35, color);
+    bg.addColorStop(1, shade(color, -0.3));
+    g.fillStyle = bg;
+    ell(g, 0, -48, 42, 22);
+    g.globalAlpha = 1;
+    // 面の線
+    g.strokeStyle = 'rgba(255,255,255,0.55)';
+    g.lineWidth = 1.4;
+    g.beginPath();
+    g.moveTo(-30, -56);
+    g.lineTo(-8, -40);
+    g.lineTo(12, -62);
+    g.lineTo(30, -44);
+    g.stroke();
+    // 頭
+    g.save();
+    g.translate(38, -70);
+    g.rotate(0.1 * up);
+    g.fillStyle = shade(color, 0.12);
+    ell(g, 0, 0, 22, 18);
+    for (const s of [-1, 1]) {
+      g.beginPath();
+      g.moveTo(s * 12 - 4, -10);
+      g.lineTo(s * 14, -34);
+      g.lineTo(s * 16 + 4 * s, -8);
+      g.closePath();
+      g.fill();
+      // 耳の房
+      g.strokeStyle = '#2a4a5a';
+      g.lineWidth = 2;
+      g.beginPath();
+      g.moveTo(s * 14, -34);
+      g.lineTo(s * 15, -42);
+      g.stroke();
+    }
+    // ほおの毛
+    g.fillStyle = '#ffffff';
+    for (const s of [-1, 1]) {
+      g.beginPath();
+      g.moveTo(s * 16, 2);
+      g.lineTo(s * 28, 10);
+      g.lineTo(s * 14, 10);
+      g.closePath();
+      g.fill();
+    }
+    // 目：ふだんは眠そう、溜めで開いて光る（にらみ）
+    if (up > 0.3) {
+      glow(g, '#7ff0ff', 14);
+      g.fillStyle = '#dffcff';
+      for (const s of [-1, 1]) ell(g, s * 8, -2, 4, 3 * up + 1);
+      g.shadowBlur = 0;
+    } else sleepyEyes(g, 8, -2, 4, '#2a4a5a');
+    blush(g, 12, 5, 3);
+    g.fillStyle = '#4a6a7a';
+    ell(g, 0, 6, 2.5, 1.8);
+    g.restore();
+    // 光のつや
+    g.fillStyle = 'rgba(255,255,255,0.7)';
+    ell(g, -14, -60, 10, 3, -0.3);
+    g.restore();
+  },
+
+  mirrorqueen(g, t, ws, color) {
+    const up = ws?.phase === 'windup' ? ws.k : ws?.phase === 'release' ? 1 - ws.k : 0;
+    const fy = Math.sin(t / 900) * 3;
+    // 後ろの大きな鏡（金の枠）
+    g.save();
+    g.translate(0, -150);
+    const mg = g.createLinearGradient(-80, -110, 80, 110);
+    mg.addColorStop(0, '#f6f2ff');
+    mg.addColorStop(0.4, '#b8b0e0');
+    mg.addColorStop(0.6, '#d8d2f6');
+    mg.addColorStop(1, '#8a80c0');
+    g.fillStyle = mg;
+    ell(g, 0, 0, 84, 112);
+    // 鏡のきらめき（溜めで強く）
+    g.fillStyle = `rgba(255,255,255,${0.35 + 0.5 * up})`;
+    g.beginPath();
+    g.moveTo(-50, -70);
+    g.lineTo(-20, -96);
+    g.lineTo(-8, -88);
+    g.lineTo(-40, -58);
+    g.closePath();
+    g.fill();
+    g.strokeStyle = '#d9a441';
+    g.lineWidth = 10;
+    g.beginPath();
+    g.ellipse(0, 0, 88, 116, 0, 0, Math.PI * 2);
+    g.stroke();
+    g.strokeStyle = '#ffe08a';
+    g.lineWidth = 3;
+    g.stroke();
+    // 枠の飾り（上に冠のような形）
+    g.fillStyle = '#d9a441';
+    g.beginPath();
+    g.moveTo(-26, -112);
+    g.lineTo(-16, -134);
+    g.lineTo(0, -120);
+    g.lineTo(16, -134);
+    g.lineTo(26, -112);
+    g.closePath();
+    g.fill();
+    g.fillStyle = '#ff8fc8';
+    ell(g, 0, -122, 5, 5);
+    g.restore();
+    // ドレス（鏡の前に立つ）
+    const dg = g.createLinearGradient(0, -130, 0, 0);
+    dg.addColorStop(0, '#ffffff');
+    dg.addColorStop(1, color);
+    g.fillStyle = dg;
+    g.beginPath();
+    g.moveTo(-16, -128 + fy);
+    g.quadraticCurveTo(-62, -40, -70, 0);
+    g.quadraticCurveTo(0, 10, 70, 0);
+    g.quadraticCurveTo(62, -40, 16, -128 + fy);
+    g.closePath();
+    g.fill();
+    // すその銀の線
+    g.strokeStyle = 'rgba(160,150,220,0.8)';
+    g.lineWidth = 3;
+    g.beginPath();
+    g.moveTo(-66, -12);
+    g.quadraticCurveTo(0, -2, 66, -12);
+    g.stroke();
+    g.fillStyle = 'rgba(190,180,240,0.7)';
+    for (let i = 0; i < 5; i++) star(g, -40 + i * 20, -34 - (i % 2) * 22 + fy * 0.3, 4);
+    // 腕：右手に手鏡（溜めで掲げる）
+    g.fillStyle = '#f6eef8';
+    g.save();
+    g.translate(-16, -122 + fy);
+    g.rotate(0.5);
+    rr(g, -4, 0, 8, 36, 4);
+    g.fill();
+    g.restore();
+    g.save();
+    g.translate(16, -122 + fy);
+    g.rotate(-0.5 - 1.5 * up);
+    g.fillStyle = '#f6eef8';
+    rr(g, -4, 0, 8, 36, 4);
+    g.fill();
+    g.translate(0, 40);
+    g.fillStyle = '#d9a441';
+    rr(g, -2, 0, 4, 12, 2);
+    g.fill();
+    ell(g, 0, 20, 11, 13);
+    g.fillStyle = up > 0.2 ? '#ffffff' : '#cfc8f0';
+    if (up > 0.2) glow(g, '#ffffff', 20 * up);
+    ell(g, 0, 20, 8, 10);
+    g.shadowBlur = 0;
+    g.restore();
+    // 頭と髪
+    g.fillStyle = '#ece4ff';
+    ell(g, 0, -138 + fy, 24, 22);
+    for (const s of [-1, 1]) ell(g, s * 20, -118 + fy, 8, 20);
+    g.fillStyle = '#f9eef4';
+    ell(g, 0, -136 + fy, 17, 18);
+    g.fillStyle = '#ece4ff';
+    g.beginPath();
+    g.arc(0, -142 + fy, 19, Math.PI * 1.05, Math.PI * 1.95);
+    g.fill();
+    // ティアラ
+    g.fillStyle = '#ffe08a';
+    g.beginPath();
+    g.moveTo(-14, -156 + fy);
+    g.lineTo(-10, -168 + fy);
+    g.lineTo(-4, -160 + fy);
+    g.lineTo(0, -172 + fy);
+    g.lineTo(4, -160 + fy);
+    g.lineTo(10, -168 + fy);
+    g.lineTo(14, -156 + fy);
+    g.closePath();
+    g.fill();
+    g.fillStyle = '#9fe0ff';
+    ell(g, 0, -162 + fy, 2.5, 2.5);
+    // 顔
+    sleepyEyes(g, 7, -136 + fy, 4, '#5a4a8a');
+    blush(g, 11, -129 + fy, 3.5);
+    g.strokeStyle = '#a06a9a';
+    g.lineWidth = 1.5;
+    g.beginPath();
+    g.arc(0, -127 + fy, 3, 0.15 * Math.PI, 0.85 * Math.PI);
+    g.stroke();
+  },
+
 };
 
 // 大きい絵を帯にかからない高さに収める
-const SCALE = { sleepmoth: 0.92, slumberwolf: 0.9, hummingwitch: 0.8, buoyknight: 0.88, ghostcaptain: 0.72, clockknight: 0.88, cuckoohawk: 0.95, timekeeper: 0.62, glacierbear: 0.95, frostdoll: 0.6 };
-const HEIGHT = { dozelamb: 100, hushowl: 134, sleepmoth: 150, pillowcap: 112, slumberwolf: 150, hummingwitch: 175, drowncrab: 90, bubblefish: 140, anchorghost: 130, tideeel: 150, buoyknight: 155, ghostcaptain: 200, gearmouse: 96, tickbat: 140, chimegolem: 118, clockknight: 162, cuckoohawk: 142, timekeeper: 262, frostbunny: 120, snowman: 128, penguin: 104, glacierbear: 142, aurorafox: 106, frostdoll: 250 };
+const SCALE = { sleepmoth: 0.92, slumberwolf: 0.9, hummingwitch: 0.8, buoyknight: 0.88, ghostcaptain: 0.72, clockknight: 0.88, cuckoohawk: 0.95, timekeeper: 0.62, glacierbear: 0.95, frostdoll: 0.6, twinjester: 0.82, mirrorqueen: 0.52 };
+const HEIGHT = { dozelamb: 100, hushowl: 134, sleepmoth: 150, pillowcap: 112, slumberwolf: 150, hummingwitch: 175, drowncrab: 90, bubblefish: 140, anchorghost: 130, tideeel: 150, buoyknight: 155, ghostcaptain: 200, gearmouse: 96, tickbat: 140, chimegolem: 118, clockknight: 162, cuckoohawk: 142, timekeeper: 262, frostbunny: 120, snowman: 128, penguin: 104, glacierbear: 142, aurorafox: 106, frostdoll: 250, shardsprite: 130, mirrorcat: 100, candleghost: 160, twinjester: 180, glasslynx: 112, mirrorqueen: 290 };
 
 // id の絵を描く（足元が原点）。見つからなければ楕円
 export function drawEnemyArt(g, id, t, ws, color) {

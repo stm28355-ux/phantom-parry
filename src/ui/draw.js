@@ -1,7 +1,7 @@
 // 戦いの絵（canvas）。後ろからの眺め：3列が奥（敵）から手前（自分）へ流れる。
 // 絵は試作の仮。④絵 で見本を2方向出してから描き直す。色と形で種類が分かるように（文字を読まなくても）。
 
-import { laneAt, omen, hitZ, BLIZZARD_Z } from '../core/battle.js';
+import { laneAt, omen, hitZ, BLIZZARD_Z, liveArts, specLanes, mirrorAt, MIRROR_TAIL } from '../core/battle.js';
 import { WEAPONS, rangeMul } from '../data/weapons.js';
 import { drawEnemyArt } from './enemy-art.js';
 
@@ -307,9 +307,7 @@ export function howIcon(g, how, x, y, r, color = '#fff') {
 
 // ── 敵 ──
 function windupState(st, t) {
-  const tr = st.turn;
-  if (tr?.kind !== 'enemy') return null;
-  for (const a of tr.arts) {
+  for (const a of liveArts(st)) {
     if (t >= a.start && t < a.release) return { a, k: (t - a.start) / (a.release - a.start), phase: 'windup' };
     if (t >= a.release && t < a.release + 160) return { a, k: (t - a.release) / 160, phase: 'release' };
   }
@@ -396,6 +394,24 @@ export function drawEnemy(g, st, t, V) {
       }
     }
   }
+  // 割り込み：自分の番の始めから溜め終わりまで、敵の横に「！」
+  const ia = st.turn?.kind === 'player' ? st.turn.intr : null;
+  if (ia && t >= st.turn.start && t < ia.release + 120) {
+    const k = 0.5 + 0.5 * Math.sin(t / 70);
+    g.save();
+    g.translate(cx + 132, cy - 84);
+    glow(g, '#ff6fae', 18 + 10 * k);
+    g.fillStyle = '#ff6fae';
+    g.beginPath();
+    g.arc(0, 0, 24 + 3 * k, 0, Math.PI * 2);
+    g.fill();
+    noGlow(g);
+    g.fillStyle = '#ffffff';
+    g.font = font(32, 900);
+    g.textAlign = 'center';
+    g.fillText('！', 0, 12);
+    g.restore();
+  }
   // 崩れ：頭の上を回る星
   if (e.broken || st.turn?.kind === 'stagger') {
     for (let i = 0; i < 3; i++) {
@@ -424,12 +440,23 @@ export function drawOmen(g, st, t) {
   g.textAlign = 'right';
   g.fillStyle = 'rgba(220,210,255,0.7)';
   g.font = font(14);
-  g.fillText(st.turn?.kind === 'enemy' ? 'いま' : 'つぎ', x0 - 12, y0 + 50);
+  g.fillText(st.turn?.kind === 'enemy' || cards[0].now ? 'いま' : 'つぎ', x0 - 12, y0 + 50);
   cards.forEach((c, i) => {
     const x = x0 + i * (cw + gap);
     const y = y0 + (c.now ? -4 : 0);
+    if (c.intr && i > 0 && !cards[i - 1].intr) {
+      // 割り込みの札の前に区切り（この札は自分の番に来る）
+      g.strokeStyle = 'rgba(255,111,174,0.7)';
+      g.lineWidth = 2;
+      g.setLineDash([4, 4]);
+      g.beginPath();
+      g.moveTo(x - gap / 2, y0 + 6);
+      g.lineTo(x - gap / 2, y0 + ch - 6);
+      g.stroke();
+      g.setLineDash([]);
+    }
     g.save();
-    if (c.now) glow(g, '#ffe9a8', 16);
+    if (c.now) glow(g, c.intr ? '#ff6fae' : '#ffe9a8', 16);
     rr(g, x, y, cw, ch, 9);
     if (c.face === 'sleep') {
       const vg = g.createLinearGradient(x, y, x, y + ch);
@@ -559,12 +586,79 @@ export function drawOmen(g, st, t) {
       bellIcon(g, 0, 1, 9, '#ffd98a');
       g.restore();
     }
+    if (c.mirror && c.face !== 'veil') {
+      // 鏡：このアーツの間は左右が逆
+      g.save();
+      g.translate(x + 17, y + 15);
+      g.fillStyle = 'rgba(40,36,70,0.94)';
+      g.beginPath();
+      g.arc(0, 0, 14, 0, Math.PI * 2);
+      g.fill();
+      swapIcon(g, 0, 0, 9, '#e6e0ff');
+      g.restore();
+    }
+    if (c.intr) {
+      // 割り込み：自分の番に来る（桃色の縁と稲妻）
+      g.save();
+      rr(g, x - 2, y - 2, cw + 4, ch + 4, 11);
+      g.strokeStyle = '#ff6fae';
+      g.lineWidth = 3;
+      g.stroke();
+      g.translate(x + 17, y + 15);
+      g.fillStyle = 'rgba(70,16,44,0.94)';
+      g.beginPath();
+      g.arc(0, 0, 14, 0, Math.PI * 2);
+      g.fill();
+      boltIcon(g, 0, 0, 9, '#ff8fc8');
+      g.restore();
+    }
     if (c.gap && i < cards.length) {
       // ギャップ（カットインできる間）
       sparkle(g, x + cw + gap / 2, y0 + ch / 2, 8, '#ffd166');
     }
   });
   g.textAlign = 'left';
+}
+
+// 左右の入れ替えの印（⇄）
+export function swapIcon(g, x, y, r, c) {
+  g.save();
+  g.translate(x, y);
+  g.strokeStyle = c;
+  g.fillStyle = c;
+  g.lineWidth = Math.max(1.6, r * 0.22);
+  g.lineCap = 'round';
+  for (const s of [-1, 1]) {
+    const yy = s * r * 0.42;
+    g.beginPath();
+    g.moveTo(-r * s, yy);
+    g.lineTo(r * 0.55 * s, yy);
+    g.stroke();
+    g.beginPath();
+    g.moveTo(r * s, yy);
+    g.lineTo(r * 0.45 * s, yy - r * 0.36);
+    g.lineTo(r * 0.45 * s, yy + r * 0.36);
+    g.closePath();
+    g.fill();
+  }
+  g.restore();
+}
+
+// 稲妻の印（割り込み）
+export function boltIcon(g, x, y, r, c) {
+  g.save();
+  g.translate(x, y);
+  g.fillStyle = c;
+  g.beginPath();
+  g.moveTo(r * 0.25, -r);
+  g.lineTo(-r * 0.55, r * 0.12);
+  g.lineTo(-r * 0.02, r * 0.12);
+  g.lineTo(-r * 0.3, r);
+  g.lineTo(r * 0.6, -r * 0.18);
+  g.lineTo(r * 0.06, -r * 0.18);
+  g.closePath();
+  g.fill();
+  g.restore();
 }
 
 // 雪の結晶の印
@@ -745,20 +839,16 @@ export function drawEnemyBars(g, st) {
 function hitLanes(st, h, t) {
   if (h.lanes) return { lanes: h.lanes, tracking: false };
   // 列がまだ決まっていない（飛び出す前・ホーミングで追っている）
-  if (h.spec === 'aim' || h.spec === 'aim2') {
-    const l = laneAt(st.player, Math.min(t, h.launch));
-    if (h.spec === 'aim') return { lanes: [l], tracking: false };
-    return { lanes: l === 0 ? [0, 1] : l === 2 ? [1, 2] : h.side === 'R' ? [1, 2] : [0, 1], tracking: false };
-  }
+  if (h.spec === 'aim' || h.spec === 'aim2' || h.spec === 'mir') return { lanes: specLanes(h, laneAt(st.player, Math.min(t, h.launch))), tracking: false };
   return { lanes: [laneAt(st.player, t)], tracking: true };
 }
 
 export function drawAttacks(g, st, t, part = 'all') {
-  const tr = st.turn;
-  if (!tr?.arts || tr.kind !== 'enemy') return;
+  const arts = liveArts(st);
+  if (!arts.length) return;
   const list = [];
   let snow = 0; // 吹雪の濃さ
-  for (const a of tr.arts) {
+  for (const a of arts) {
     if (a.blizzard && t >= a.start - 200 && t <= a.last + 200) snow = Math.max(snow, Math.min(1, (t - a.start + 200) / 400, (a.last + 200 - t) / 300));
     for (const h of a.hits) {
       if (t < h.launch || t > h.T + 320) continue;
@@ -769,7 +859,7 @@ export function drawAttacks(g, st, t, part = 'all') {
   if (snow > 0 && part !== 'shapes') drawBlizzard(g, t, snow);
   // 床の印（どの列に来るか）
   if (part !== 'shapes') for (const h of list) {
-    if (h.outcome || t > h.T) continue;
+    if (h.fake || h.outcome || t > h.T) continue; // 偽物は床に印を出さない
     const { lanes, tracking } = hitLanes(st, h, t);
     const z = hitZ(h, t);
     const prog = 1 - z;
@@ -809,11 +899,95 @@ export function drawAttacks(g, st, t, part = 'all') {
       if (alpha <= 0) continue;
     }
     z = Math.max(-0.2, z);
+    if (h.fake) {
+      // 鏡の偽物：薄く、光らない。届いたら割れて消える
+      g.save();
+      g.globalAlpha = Math.max(0, alpha) * 0.3;
+      drawHitShape(g, h.kind, lanes, z, t, tracking);
+      noGlow(g);
+      g.restore();
+      continue;
+    }
+    if (h.shift && (h.shift.b || 1) > 1 && t < h.T) {
+      // 速くなった後は残像
+      const { at, a = 1, b = 1 } = h.shift;
+      const base = (h.T - h.launch) / (at / a + (1 - at) / b);
+      if (t > h.launch + (base * at) / a) for (const [dz, al] of [[0.07, 0.3], [0.14, 0.14]]) {
+        g.save();
+        g.globalAlpha = al;
+        drawHitShape(g, h.kind, lanes, Math.min(1, z + dz), t, tracking);
+        noGlow(g);
+        g.restore();
+      }
+    }
     g.save();
     g.globalAlpha = Math.max(0, alpha);
     drawHitShape(g, h.kind, lanes, z, t, tracking);
     g.restore();
   }
+}
+
+// 鏡：左右が逆の間、画面の両端が銀に光り、自分の上に「◀D A▶」
+export function drawMirrorCue(g, st, t, V) {
+  const tr = st.turn;
+  if (tr?.kind !== 'enemy') return;
+  let k = 0;
+  for (const a of tr.arts) {
+    if (!a.mirror) continue;
+    const end = a.last + MIRROR_TAIL;
+    if (t >= a.start - 250 && t <= end + 200) k = Math.max(k, Math.min(1, (t - a.start + 250) / 250, (end + 200 - t) / 200));
+  }
+  if (k <= 0) return;
+  const on = mirrorAt(st, t);
+  g.save();
+  // 両端の銀の幕
+  for (const s of [0, 1]) {
+    const x0 = s ? 1280 - 60 : 0;
+    const gr = g.createLinearGradient(s ? 1280 : 0, 0, x0 + (s ? 0 : 60), 0);
+    gr.addColorStop(0, `rgba(230,225,255,${0.55 * k})`);
+    gr.addColorStop(1, 'rgba(230,225,255,0)');
+    g.fillStyle = gr;
+    g.fillRect(x0, 0, 60, 720);
+    // きらめき
+    g.fillStyle = `rgba(255,255,255,${0.8 * k})`;
+    for (let i = 0; i < 4; i++) {
+      const yy = (i * 190 + t * 0.12) % 720;
+      ell2(g, s ? 1262 : 18, yy, 3, 10);
+    }
+  }
+  // 自分の上：D で左・A で右（逆）
+  const y = 372;
+  const cx = V.px;
+  g.globalAlpha = k;
+  glow(g, '#e6e0ff', on ? 16 : 6);
+  for (const [dx, key, dir] of [[-46, 'D', -1], [46, 'A', 1]]) {
+    const x = cx + dx;
+    rr(g, x - 22, y - 20, 44, 40, 8);
+    g.fillStyle = 'rgba(30,24,60,0.92)';
+    g.fill();
+    g.strokeStyle = '#e6e0ff';
+    g.lineWidth = 2.5;
+    g.stroke();
+    g.fillStyle = '#ffffff';
+    g.font = font(20, 900);
+    g.textAlign = 'center';
+    g.fillText(key, x, y + 7);
+    // 矢印（外向き）
+    g.beginPath();
+    g.moveTo(x + dir * 40, y);
+    g.lineTo(x + dir * 27, y - 11);
+    g.lineTo(x + dir * 27, y + 11);
+    g.closePath();
+    g.fill();
+  }
+  noGlow(g);
+  g.restore();
+  g.textAlign = 'left';
+}
+function ell2(g, x, y, rx, ry) {
+  g.beginPath();
+  g.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
+  g.fill();
 }
 
 // 吹雪：列の奥の半分を雪の幕でおおう（k＝濃さ）
@@ -1677,6 +1851,7 @@ export function drawBattle(g, st, t, V, opts = {}) {
   drawAttacks(g, st, t, 'shapes');
   drawLinkRing(g, st, t, V);
   drawGapCue(g, st, t, V);
+  drawMirrorCue(g, st, t, V);
   g.restore();
   drawVignette(g);
   drawOmen(g, st, t);

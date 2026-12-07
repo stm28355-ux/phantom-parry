@@ -2,7 +2,7 @@
 // 押した時刻はキーの出来事の時刻（event.timeStamp）を戦いの時計に直して渡す。
 // 計算は LAG ms 遅れて進め、少し遅れて届いた入力も正しい順に数える。絵は今の時刻で描く。
 
-import { createBattle, advance, laneAt, airAt, dodgeCheck, actionsFor } from '../core/battle.js';
+import { createBattle, advance, laneAt, airAt, dodgeCheck, actionsFor, liveArts, moveDir } from '../core/battle.js';
 import { KIND, ARTS, ENEMIES } from '../data/enemies.js';
 import { REGIONS, MATERIALS, DROPS, findQuest } from '../data/regions.js';
 import { startSortie, battlePlayer, afterBattle, finishQuest, questOpen, expToNext, levelStats, hpForBattle, isElite } from '../core/game.js';
@@ -137,7 +137,7 @@ function shadowPlayer(upTo) {
     if (i.k === 'left' || i.k === 'right') {
       if (airAt(sp, i.t)) continue;
       const cur = laneAt(sp, i.t);
-      const nl = Math.max(0, Math.min(2, cur + (i.k === 'left' ? -1 : 1)));
+      const nl = Math.max(0, Math.min(2, cur + moveDir(B.st, i.k, i.t)));
       if (nl === cur) continue;
       sp.moves.push({ t: i.t, lane: nl });
       sp.moves.sort((a, b) => a.t - b.t);
@@ -159,10 +159,9 @@ function visLane(x) {
 // 当たる瞬間に音を先に鳴らす（計算の結果は 60ms 後に決まるので）
 function predictDodge(bt) {
   const st = B.st;
-  if (st.turn?.kind !== 'enemy') return;
-  for (const a of st.turn.arts)
+  for (const a of liveArts(st))
     for (const h of a.hits) {
-      if (h.outcome || B.pred.has(h.T) || bt < h.T || bt > h.T + 40) continue;
+      if (h.fake || h.outcome || B.pred.has(h.T) || bt < h.T || bt > h.T + 40) continue;
       const sp = shadowPlayer(bt);
       const lanes = h.lanes ?? [laneAt(sp, h.T - st.tune.homeLock)];
       const d = dodgeCheck(sp, lanes, KIND[h.kind], h.T, { ...st.tune, stepLate: 0 });
@@ -177,11 +176,11 @@ function predictParry(tp) {
   const st = B.st;
   const valid = tp - B.lastS > st.tune.parryLock;
   B.lastS = tp;
-  if (!valid || st.turn?.kind !== 'enemy' || airAt(st.player, tp)) return;
+  if (!valid || airAt(st.player, tp)) return;
   const lane = visLane(tp);
-  for (const a of st.turn.arts)
+  for (const a of liveArts(st))
     for (const h of a.hits) {
-      if (h.outcome || B.pred.has(h.T) || !KIND[h.kind].guard) continue;
+      if (h.fake || h.outcome || B.pred.has(h.T) || !KIND[h.kind].guard) continue;
       if (tp < h.T - st.tune.parryEarly || tp > h.T + st.tune.parryLate) continue;
       const lanes = h.lanes ?? [lane];
       if (!lanes.includes(lane)) continue;
@@ -194,19 +193,21 @@ function predictParry(tp) {
 
 // 溜めの音（終わりが放つ瞬間）とリンクの合図は、音の時計で先に予約する
 function cues(bt) {
-  const tr = B.st.turn;
-  if (tr?.kind !== 'enemy') return;
-  for (const a of tr.arts) {
+  const arts = liveArts(B.st);
+  if (!arts.length) return;
+  for (const a of arts) {
     if (B.cued.has(a) || bt < a.start - 150) continue;
     B.cued.add(a);
     const s = Math.max(a.start, bt);
+    if (a.mirror) sfx.mirror(audioAt(a.start, bt));
+    if (a.intr) sfx.alarm(audioAt(a.start, bt));
     const color = { thrust: 1, sweep: 0.9, wave: 0.75, slam: 0.6, grab: 1.15, lowgrab: 0.68 }[a.kind] ?? 1;
     sfx.windup(audioAt(s, bt), (a.release - s) / 1000 / B.speed, color);
     sfx.release(audioAt(a.release, bt));
     if (a.blizzard) sfx.wind(audioAt(s, bt), (a.last - s) / 1000 / B.speed);
   }
   // 時の鐘：最後の当たりから チク・タク・ゴーン（3拍目にスラムが届く）
-  for (const a of tr.arts) {
+  for (const a of arts) {
     if (!a.chime || B.chimeCued.has(a)) continue;
     const h = a.hits.find((x) => x.chime);
     const beat = B.st.tune.chimeBeat;
@@ -219,7 +220,7 @@ function cues(bt) {
     pop('タク', 720, ENEMY_Y - 70, '#ffd98a', 22, 450, h.T - beat);
     pop('ゴーン', 640, ENEMY_Y - 90, '#ffb347', 34, 700, h.T);
   }
-  for (const a of tr.arts) {
+  for (const a of arts) {
     if (a.gapFrom == null || B.gapCued.has(a) || bt < a.gapFrom - 150) continue;
     B.gapCued.add(a);
     sfx.gap(audioAt(a.gapFrom, bt));
@@ -292,7 +293,7 @@ function handleEvents(bt) {
         sfx.jump();
         break;
       case 'turn':
-        if (ev.who === 'player') V.banner = { text: ev.broken ? 'ブレイク！ あなたの番' : 'あなたの番', color: '#ffe9a8', t0: ev.t, dur: 1000 };
+        if (ev.who === 'player') V.banner = ev.intr ? { text: 'あなたの番 ─ 割り込みが来る！', color: '#ff8fc8', t0: ev.t, dur: 1100 } : { text: ev.broken ? 'ブレイク！ あなたの番' : 'あなたの番', color: '#ffe9a8', t0: ev.t, dur: 1000 };
         else V.banner = { text: '敵の番', color: '#ff9fb0', t0: ev.t, dur: 900 };
         sfx.turn(ev.who === 'player');
         if (ev.who === 'player' && B.training && B.skip) B.inbox.push({ t: st.t + 1, k: 'pass' });
@@ -336,6 +337,11 @@ function handleEvents(bt) {
         pop(ev.combo >= 5 ? `カウンター ${ev.dmg}` : String(ev.dmg), 640, ENEMY_Y - 20, ev.combo >= 10 ? '#7fe8ff' : '#dff8ff', 22 + Math.min(20, ev.combo), 1000);
         V.slashes.push({ t0: ev.t, ang: -0.6, color: '#7fe8ff' });
         if (ev.combo >= 10) shake(ev.t, 6 + ev.combo / 3, 260);
+        break;
+      case 'fake':
+        // 鏡の偽物：その列にいたら、割れて消えるのを見せる
+        sfx.shatter(ev.inLane);
+        if (ev.inLane) pop('まぼろし', laneX(ev.lanes[0]), PLAYER_Y - 90, '#e6dcff', 20, 700, ev.T);
         break;
       case 'heal':
         sfx.heal();

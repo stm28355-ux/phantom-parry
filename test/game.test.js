@@ -187,3 +187,10 @@ test('暖炉のお守り：雑魚に勝つと HP がふだんより 10% 多く�
   afterBattle(s1, { result: 'win', hpLeft: 10, stats: {}, ms: 1000 });
   assert.equal(s1.hp - s0.hp, Math.round(s1.maxHp * 0.4) - Math.round(s0.maxHp * 0.3));
 });
+
+test('古い記録：地域4 のボスを倒していれば、あとから足した地域5 が開く', () => {
+  const g = migrate({ regions: [1, 2, 3, 4], quests: { r4q5: { cleared: 1, medals: [] } } });
+  assert.ok(g.regions.includes(5));
+  const h = migrate({ regions: [1, 2, 3, 4], quests: { r4q4: { cleared: 1, medals: [] } } });
+  assert.ok(!h.regions.includes(5));
+});

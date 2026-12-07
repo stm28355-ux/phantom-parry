@@ -36,6 +36,14 @@ export const ARMOR = {
     name: 'グレイシャーの鎧', region: 4, weight: 'heavy', text: 'HP＋66・ディフェンス＋9・スピード−6・ガードで受ける量 −10%（重い）',
     mod: { hp: 66, def: 9, spd: -6, tune: { guardMul: -0.1 } }, cost: { snow_crystal: 6, bear_fur: 2 },
   },
+  jester_cape: {
+    name: '道化のケープ', region: 5, weight: 'light', text: 'HP＋40・スピード＋13・ディフェンス＋4（軽い）',
+    mod: { hp: 40, spd: 13, def: 4 }, cost: { mirror_silver: 6, jester_bell: 1 },
+  },
+  mirror_plate: {
+    name: '鏡の鎧', region: 5, weight: 'heavy', text: 'HP＋82・ディフェンス＋11・スピード−7・ガードで受ける量 −12%（重い）',
+    mod: { hp: 82, def: 11, spd: -7, tune: { guardMul: -0.12 } }, cost: { mirror_silver: 6, jester_bell: 2 },
+  },
 };
 
 export const ACCS = {
@@ -102,5 +110,21 @@ export const ACCS = {
   ice_fang: {
     name: '氷の牙', region: 4, text: 'アタック＋8、そのかわりガードで受ける量 ＋15%',
     mod: { atk: 8, tune: { guardMul: 0.15 } }, cost: { aurora_tail: 2, globe_shard: 1 },
+  },
+  silver_bell: {
+    name: '銀の鈴', region: 5, text: 'ジャストステップで たまる TP ＋3',
+    mod: { tune: { tpJust: 3 } }, cost: { mirror_silver: 4, lynx_glass: 1 },
+  },
+  lynx_lens: {
+    name: '山猫のレンズ', region: 5, text: 'ホーミングの列が決まるのが 120ms 早い（よける間が長い）',
+    mod: { tune: { homeLock: 120 } }, cost: { mirror_silver: 4, lynx_glass: 1 },
+  },
+  cracked_mirror: {
+    name: '割れた鏡', region: 5, text: 'パリィ・カウンターの威力 ＋30%ほど（0.5＋0.6×コンボ → 0.8＋0.75×コンボ）',
+    mod: { tune: { counterPow: 0.3, counterPer: 0.15 } }, cost: { lynx_glass: 2 },
+  },
+  queen_mirror: {
+    name: '女王の手鏡', region: 5, text: '自分の番の技 ＋1、そのかわりディフェンス −6',
+    mod: { def: -6, tune: { actionsAdd: 1 } }, cost: { lynx_glass: 2, queen_tiara: 1 },
   },
 };
