@@ -44,7 +44,7 @@ const ACC_PICK = ['moondrop', 'bell', 'anchor', 'collar', 'shell_ear', 'lantern'
 export function autoPrepare(g, stars) {
   for (const w of WEAPON_ORDER) {
     if (!g.weapons[w] || !g.equip.weapons.includes(w)) continue;
-    for (let t = 6; t > g.weapons[w].tier; t--) {
+    for (let t = 7; t > g.weapons[w].tier; t--) {
       if (canForge(g, w, t).ok) {
         forge(g, w, t);
         setStars(g, w, stars);

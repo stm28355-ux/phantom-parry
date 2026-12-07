@@ -352,7 +352,7 @@ function buildArt(st, entry, i, cursor, fl = {}) {
   const e = st.enemy;
   const travel = st.tune.travel[e.distance];
   const A = ARTS[entry.art];
-  const windup = entry.windup ?? A.windup;
+  const windup = Math.round((entry.windup ?? A.windup) * (st.enemy.def.windupMul ?? 1)); // 裏（ディープ）は溜めが短い
   const release = cursor + windup;
   const hits = A.hits.map((h, j) => ({
     j,
@@ -787,7 +787,7 @@ function finish(st, result) {
 
 // ── 帯（オーメン）：これから来るアーツの札 ──
 export function readCount(st) {
-  return Math.max(1, st.player.read - (RANK_READ[st.enemy.def.rank] ?? 0));
+  return Math.max(1, st.player.read - (RANK_READ[st.enemy.def.rank] ?? 0) - (st.enemy.def.deepRead || 0));
 }
 
 // 攻撃が今どこにいるか：1＝奥（放った所）・0＝足元。フェイントは途中で止まる

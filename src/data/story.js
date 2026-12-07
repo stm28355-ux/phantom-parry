@@ -117,6 +117,15 @@ export const SCENES = {
       { who: 'enemy:longnight', text: 'こわくても、目をさますんだね。……それなら、少しだけ見ていよう。' },
     ],
   },
+  r7start: {
+    region: 7,
+    lines: [
+      { who: 'mimi', text: 'ここがディープ。眠りの底へ、一段ずつ降りていくの。' },
+      { who: 'mimi', text: '底の悪夢は、前に会った悪夢の深い型。速くて、並びが長くて、伏せた札も多いよ。' },
+      { who: 'grant', text: 'ドーンシャードを集めてきな。武器を段7 まで鍛えれば、特性も付く。' },
+      { who: 'bell', text: '連戦の奥には、まだ名前のない悪夢がいるって。……気をつけてね。' },
+    ],
+  },
   ending: {
     region: 0,
     dawn: true,

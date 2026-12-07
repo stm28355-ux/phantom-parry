@@ -1019,7 +1019,7 @@ function renderDetail(id) {
   const drops = {};
   for (const e of q.battles) for (const [m, n] of Object.entries(DROPS[e] || {})) drops[m] = (drops[m] || 0) + n;
   $('board-detail').innerHTML = `<h3>${q.name}</h3><p class="story">${q.text}</p>
-    <h4>戦う順<small>HP は持ち越し・雑魚の後に3割回復・強敵の前に全快</small></h4><ol class="foes">${foes}</ol>
+    <h4>戦う順<small>${q.gauntlet ? '連戦：全快は最初だけ・勝つたびに3割回復' : 'HP は持ち越し・雑魚の後に3割回復・強敵の前に全快'}</small></h4><ol class="foes">${foes}</ol>
     <h4>メダル<small>初めて取ると ${matName(f.region.material)} ×2</small></h4><ul class="medal-list">${medals}</ul>
     <h4>手に入る素材</h4><div class="reward">${Object.entries(drops).map(([m, n]) => `<span class="chip">${matName(m)} ×${n}</span>`).join('')}</div>`;
 }
@@ -1229,7 +1229,8 @@ function artsOf(eid) {
   }
   return names;
 }
-const logEnemies = () => Object.keys(ENEMIES).filter((id) => !ENEMIES[id].training).sort((a, b) => ENEMIES[a].region - ENEMIES[b].region);
+// 裏の深い型（deep）は元の敵と同じ物なので、ログには出さない
+const logEnemies = () => Object.keys(ENEMIES).filter((id) => !ENEMIES[id].training && !ENEMIES[id].deep).sort((a, b) => ENEMIES[a].region - ENEMIES[b].region);
 const met = (eid) => G.met.includes(eid);
 function renderLog() {
   if (!G) G = loadGame();

@@ -466,3 +466,11 @@ test('一番強い道：段で開いた派生を使う', () => {
   assert.deepEqual(bestRoute('axe', 7), [0, 2]);
   for (const w of ['blade', 'bow', 'lance', 'axe', 'wand']) assert.ok(bestRoute(w, 7, 9).length >= 2);
 });
+
+test('裏の深い型：伏せ札が1枚多く、溜めが短い', () => {
+  const base = createBattle({ enemy: 'timekeeper', start: 'enemy', player: { read: 4 } });
+  const deep = createBattle({ enemy: 'd2_timekeeper', start: 'enemy', player: { read: 4 } });
+  const veils = (st) => omen(st).filter((c) => c.face === 'veil').length;
+  assert.ok(veils(deep) > veils(base));
+  assert.ok(deep.turn.arts[0].windup < base.turn.arts[0].windup);
+});

@@ -9,7 +9,11 @@ import { ARMOR, ACCS } from '../data/gear.js';
 const ENEMIES_FINAL = new Set(Object.keys(ENEMIES).filter((k) => ENEMIES[k].final));
 
 export const SAVE_VERSION = 1;
-export const LEVEL_CAP = 40;
+export const LEVEL_CAP = 40; // 表。ラスボスの後（dawn）は LEVEL_CAP_POST
+export const LEVEL_CAP_POST = 50;
+export function levelCap(g) {
+  return g.dawn ? LEVEL_CAP_POST : LEVEL_CAP;
+}
 
 export function newGame() {
   return {
@@ -124,13 +128,13 @@ export function levelStats(level) {
 export function addExp(g, n) {
   g.exp += n;
   let ups = 0;
-  while (g.level < LEVEL_CAP && g.exp >= expToNext(g.level)) {
+  while (g.level < levelCap(g) && g.exp >= expToNext(g.level)) {
     g.exp -= expToNext(g.level);
     g.level++;
     g.sp++;
     ups++;
   }
-  if (g.level >= LEVEL_CAP) g.exp = 0;
+  if (g.level >= levelCap(g)) g.exp = 0;
   return ups;
 }
 
@@ -203,6 +207,7 @@ export function startSortie(g, questId, { eliteOnly = false } = {}) {
     winHeal: mods(g).tune.winHeal || 0, // 雑魚の後の回復に足す割合（アクセサリー）
     questId,
     regionId: f.region.id,
+    gauntlet: !!f.quest.gauntlet && !eliteOnly,
     battles,
     i: 0,
     maxHp,
@@ -217,8 +222,12 @@ export function isElite(enemyId) {
   return ENEMIES[enemyId]?.rank !== 'minion';
 }
 // いまの戦いで使う HP（強敵の前は全快）
+// 強敵の前に全快。連戦（gauntlet）は全快が最初だけ
+function fullHeal(s) {
+  return isElite(s.battles[s.i]) && !(s.gauntlet && s.i > 0);
+}
 export function hpForBattle(s) {
-  return isElite(s.battles[s.i]) ? s.maxHp : s.hp;
+  return fullHeal(s) ? s.maxHp : s.hp;
 }
 
 // いまの戦いの自分（持ち越した HP で始める）
@@ -231,7 +240,7 @@ export function afterBattle(s, { result, hpLeft, stats, ms }) {
   const enemy = s.battles[s.i];
   s.log.push({ enemy, result, hpLeft, stats, ms });
   if (result !== 'win') {
-    s.hp = isElite(enemy) ? s.maxHp : s.hpBefore;
+    s.hp = fullHeal(s) ? s.maxHp : s.hpBefore;
     return 'retry';
   }
   s.i++;

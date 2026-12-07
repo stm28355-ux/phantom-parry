@@ -194,3 +194,12 @@ test('古い記録：地域4 のボスを倒していれば、あとから足し
   const h = migrate({ regions: [1, 2, 3, 4], quests: { r4q4: { cleared: 1, medals: [] } } });
   assert.ok(!h.regions.includes(5));
 });
+
+test('裏の連戦：全快は最初だけ、勝つたびに3割回復', () => {
+  const g = newGame();
+  const s = startSortie(g, 'r7q5');
+  assert.equal(s.gauntlet, true);
+  assert.equal(hpForBattle(s), s.maxHp);
+  afterBattle(s, { result: 'win', hpLeft: 50, stats: {}, ms: 1000 });
+  assert.equal(hpForBattle(s), 50 + Math.round(s.maxHp * 0.3));
+});

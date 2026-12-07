@@ -226,6 +226,45 @@ export const REGIONS = [
       },
     ],
   },
+  // 裏：ラスボスの後に開く。表の敵の深い型（enemies.js の d{深さ}_）。素材はドーンシャード（武器の段7）
+  {
+    id: 7,
+    name: 'ディープ',
+    dream: '眠りの底',
+    material: 'dawn_shard',
+    bossMat: null,
+    unlock: null,
+    post: true,
+    color: '#6a8aff',
+    quests: [
+      {
+        id: 'r7q1', name: 'ディープ Ⅰ', text: '眠りの底の一段目。子守唄の森の夢が、深く、速くなっている。',
+        battles: ['d1_dozelamb', 'd1_anchorghost', 'd1_bubblefish', 'd1_hummingwitch'],
+        medals: [{ kind: 'nohit' }, { kind: 'parry', n: 12 }, { kind: 'time', sec: 360 }],
+      },
+      {
+        id: 'r7q2', name: 'ディープ Ⅱ', text: '二段目。止まらない時計の音が、底のほうから響いてくる。',
+        battles: ['d2_gearmouse', 'd2_tickbat', 'd2_frostbunny', 'd2_timekeeper'],
+        medals: [{ kind: 'nohit' }, { kind: 'parry', n: 12 }, { kind: 'time', sec: 360 }],
+      },
+      {
+        id: 'r7q3', name: 'ディープ Ⅲ', text: '三段目。やまない雪が、眠りの底まで降りつもっている。',
+        battles: ['d3_snowman', 'd3_shardsprite', 'd3_candleghost', 'd3_frostdoll'],
+        medals: [{ kind: 'nohit' }, { kind: 'parry', n: 13 }, { kind: 'time', sec: 360 }],
+      },
+      {
+        id: 'r7q4', name: 'ディープ Ⅳ', text: '四段目。割れた鏡のかけらが、底の底で光っている。',
+        battles: ['d4_mirrorcat', 'd4_stardust', 'd4_nightcap', 'd4_mirrorqueen'],
+        medals: [{ kind: 'nohit' }, { kind: 'parry', n: 14 }, { kind: 'time', sec: 360 }],
+      },
+      {
+        id: 'r7q5', name: '悪夢の連戦', text: '底に住みついた強敵が、5体続けて出てくる。全快は最初だけ。',
+        gauntlet: true,
+        battles: ['d4_buoyknight', 'd4_cuckoohawk', 'd4_aurorafox', 'd4_glasslynx', 'd4_eclipse'],
+        medals: [{ kind: 'nohit' }, { kind: 'parry', n: 20 }, { kind: 'time', sec: 240 }],
+      },
+    ],
+  },
 ];
 
 // 素材の名前（画面に出す）
@@ -307,6 +346,21 @@ export const DROPS = {
   nocturne_x: { nocturne_wing: 2 },
   eclipse_x: { eclipse_ring: 2 },
   longnight: { night_core: 2 },
+  // 裏（ディープ）：強敵・ボスからドーンシャード（雑魚は夜の砂）
+  ...Object.fromEntries(
+    ['dozelamb', 'anchorghost', 'bubblefish', 'gearmouse', 'tickbat', 'frostbunny', 'snowman', 'shardsprite', 'candleghost', 'mirrorcat', 'stardust', 'nightcap']
+      .map((id) => [1, 2, 3, 4].map((n) => [`d${n}_${id}`, { night_sand: 1 }]))
+      .flat(),
+  ),
+  d1_hummingwitch: { dawn_shard: 3 },
+  d2_timekeeper: { dawn_shard: 3 },
+  d3_frostdoll: { dawn_shard: 3 },
+  d4_mirrorqueen: { dawn_shard: 3 },
+  d4_buoyknight: { dawn_shard: 1 },
+  d4_cuckoohawk: { dawn_shard: 1 },
+  d4_aurorafox: { dawn_shard: 1 },
+  d4_glasslynx: { dawn_shard: 1 },
+  d4_eclipse: { dawn_shard: 2 },
 };
 
 export function findQuest(id) {

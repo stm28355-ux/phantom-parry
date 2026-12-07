@@ -583,3 +583,50 @@ export const ENEMIES = {
     phases: [{ hpBelow: 1, rotation: ['d_thrust', 'd_sweep', 'd_wave', 'd_slam', 'd_grab', 'd_home', 'd_lowgrab'] }],
   },
 };
+
+// ── 裏：ディープ（眠りの底）──
+// 表の敵の「深い型」。id は d{深さ}_{元の id}。速い（溜めが短い）・並びが1つ長い・伏せ札が1枚多い・後の地域のアーツが混ざる。
+// 絵は元の敵（look）に深い色のもやをかける。数は地域6 より少し上（裏は Lv40〜50・段6〜7）
+const DEEP_MIX = {
+  dozelamb: ['noc_thread'], anchorghost: ['ecl_twin'], bubblefish: ['jest_pin'],
+  gearmouse: ['lynx_dash'], tickbat: ['noc_wing'], frostbunny: ['queen_glint'],
+  snowman: ['ecl_slash'], shardsprite: ['noc_thread'], candleghost: ['bear_feint'],
+  mirrorcat: ['ecl_twin'], stardust: ['lynx_dash'], nightcap: ['queen_glint'],
+  hummingwitch: ['noc_thread', 'ecl_twin', 'lynx_dash'],
+  timekeeper: ['bear_feint', 'noc_wing', 'ecl_slash'],
+  frostdoll: ['jest_pin', 'ecl_twin', 'noc_thread'],
+  mirrorqueen: ['noc_wave', 'ecl_slash', 'ecl_twin'],
+  buoyknight: ['bear_feint', 'noc_thread'], cuckoohawk: ['ecl_twin', 'queen_glint'],
+  aurorafox: ['lynx_dash', 'noc_wing'], glasslynx: ['noc_thread', 'ecl_slash'], eclipse: ['bear_feint', 'jest_pin'],
+};
+function deepOf(base, n) {
+  const b = ENEMIES[base];
+  const mix = DEEP_MIX[base] || [];
+  const S = {
+    minion: { hp: 3300 + 150 * n, atk: 34 + 2 * n, brkMax: 190 + 10 * n },
+    elite: { hp: 7400 + 100 * n, atk: 84 + n, brkMax: 360 + 10 * n },
+    boss: { hp: 12000 + 600 * n, atk: 64 + 2 * n, brkMax: 440 + 20 * n },
+  }[b.rank];
+  return {
+    ...b,
+    ...S,
+    name: `深き${b.name}`,
+    region: 7,
+    deep: n,
+    look: base,
+    def: 9 + n,
+    spd: Math.max(b.spd, 22) + n,
+    chain: b.chain + 1,
+    chainMax: b.chainMax + 1,
+    windupMul: 0.9 - 0.025 * n,
+    deepRead: 1,
+    phases: b.phases.map((P, i) => (mix.length ? { ...P, rotation: [...P.rotation, mix[i % mix.length]] } : P)),
+  };
+}
+const DEEP_SET = [
+  [1, ['dozelamb', 'anchorghost', 'bubblefish', 'hummingwitch']],
+  [2, ['gearmouse', 'tickbat', 'frostbunny', 'timekeeper']],
+  [3, ['snowman', 'shardsprite', 'candleghost', 'frostdoll']],
+  [4, ['mirrorcat', 'stardust', 'nightcap', 'mirrorqueen', 'buoyknight', 'cuckoohawk', 'aurorafox', 'glasslynx', 'eclipse']],
+];
+for (const [n, ids] of DEEP_SET) for (const id of ids) ENEMIES[`d${n}_${id}`] = deepOf(id, n);

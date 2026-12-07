@@ -2955,6 +2955,9 @@ const HEIGHT = { dozelamb: 100, hushowl: 134, sleepmoth: 150, pillowcap: 112, sl
 
 // id の絵を描く（足元が原点）。見つからなければ楕円
 export function drawEnemyArt(g, id, t, ws, color) {
+  // 裏（ディープ）の深い型：d{深さ}_{元の id}。元の絵に、深い青のもやと沈む泡
+  const dm = /^d([1-9])_(.+)$/.exec(id);
+  if (dm) id = dm[2];
   const wild = /_x$/.test(id);
   const base = wild ? id.slice(0, -2) : id;
   const fn = ENEMY_ART[base] || ENEMY_ART.generic;
@@ -2962,6 +2965,53 @@ export function drawEnemyArt(g, id, t, ws, color) {
   g.save();
   g.scale(sc, sc);
   if (wild) wildAura(g, t, HEIGHT[base] || 130);
+  if (dm) deepAura(g, t, HEIGHT[base] || 130, Number(dm[1]));
   fn(g, t, ws, color);
+  if (dm) deepVeil(g, t, HEIGHT[base] || 130);
+  g.restore();
+}
+
+// 深い型のもや（後ろ）：深い青の光と、ゆっくり昇る泡。深さで濃くなる
+function deepAura(g, t, h, n) {
+  g.save();
+  const cy = -h * 0.5;
+  const ag = g.createRadialGradient(0, cy, 10, 0, cy, h * 0.9);
+  ag.addColorStop(0, `rgba(70,90,255,${0.22 + 0.06 * n})`);
+  ag.addColorStop(0.6, `rgba(40,30,140,${0.14 + 0.04 * n})`);
+  ag.addColorStop(1, 'rgba(20,10,80,0)');
+  g.fillStyle = ag;
+  ell(g, 0, cy, h * 0.8, h * 0.7);
+  for (let i = 0; i < 10; i++) {
+    const p = ((t / 2600 + i * 0.137) % 1 + 1) % 1;
+    const x = Math.sin(i * 2.3) * h * 0.55;
+    const y = -p * h * 1.1;
+    g.fillStyle = `rgba(160,190,255,${0.5 * (1 - p)})`;
+    ell(g, x + Math.sin(t / 500 + i) * 6, y, 3 + (i % 3), 3 + (i % 3));
+  }
+  g.restore();
+}
+// 深い型の上がけ：前を回る深い青の輪と、落ちてくる光のかけら
+function deepVeil(g, t, h) {
+  g.save();
+  for (let i = 0; i < 6; i++) {
+    const p = ((t / 1800 + i / 6) % 1 + 1) % 1;
+    const a = p * Math.PI * 2;
+    const x = Math.cos(a) * h * 0.62;
+    const y = -h * 0.5 + Math.sin(a) * h * 0.16;
+    if (Math.sin(a) < 0) continue; // 前を回る分だけ
+    g.fillStyle = 'rgba(190,210,255,0.8)';
+    g.beginPath();
+    g.moveTo(x, y - 5);
+    g.lineTo(x + 3, y);
+    g.lineTo(x, y + 5);
+    g.lineTo(x - 3, y);
+    g.fill();
+  }
+  const k = 0.6 + 0.4 * Math.sin(t / 400);
+  g.strokeStyle = `rgba(140,170,255,${0.35 * k})`;
+  g.lineWidth = 2;
+  g.beginPath();
+  g.ellipse(0, -h * 0.5, h * 0.62, h * 0.56, 0, 0, Math.PI * 2);
+  g.stroke();
   g.restore();
 }
