@@ -16,7 +16,7 @@ import { nextSkill, learnSkill, resetSkills, playerFor, equipWeapon, canCraft, c
 import { ARMOR, ACCS } from '../data/gear.js';
 import { createHammer, hammerInput, hammerAdvance, hammerResult } from '../core/hammer.js';
 import { drawHammer, newHammerView } from './hammer-draw.js';
-import { WEAPONS, FINALE } from '../data/weapons.js';
+import { WEAPONS, FINALE, branchOf, bestRoute, traitOf, TRAIT_TIER } from '../data/weapons.js';
 import { makeTune } from '../core/tune.js';
 import { loadSettings, saveSettings, battleTune, DEFAULTS, SPEEDS } from './settings.js';
 import { initAudio, setVolume, sfx, audioNow, suspendAudio, resumeAudio } from './sound.js';
@@ -1078,7 +1078,8 @@ function renderForgeDetail(w) {
     else if (t === x.tier) state = `<span class="stars">${starStr(x.stars)}</span>`;
     else if (!tierOpen(G, t)) state = `<span class="dim">${t === 7 ? 'ラスボスの後' : `${REGIONS.find((r) => r.id === t - 1)?.name || `地域${t - 1}`} のボスで開く`}</span>`;
     else state = costHtml(tierCost(t));
-    rows += `<li class="${t === x.tier ? 'now' : ''}"><b>段${t}</b><span>威力 ×${tierMul(t, 1).toFixed(2)}</span><div>${state}</div></li>`;
+    const gain = tierGain(w, t);
+    rows += `<li class="${t === x.tier ? 'now' : ''}"><b>段${t}</b><span>威力 ×${tierMul(t, 1).toFixed(2)}${gain ? `<small class="gain">＋${gain}</small>` : ''}</span><div>${state}</div></li>`;
   }
   $('forge-detail').innerHTML = `<h3 style="color:${WEAPONS[w].color}">${WEAPONS[w].name}<small>いまの威力 ×${tierMul(x.tier, x.stars).toFixed(2)}</small></h3>
     <p class="story">打ちの型：${HAMMER_TYPE[w]}。出来栄え ★2 で威力＋3%、★3 で＋6%。打ち直しは無料で、一番良い ★ を残す</p>
@@ -1175,6 +1176,8 @@ function showHammerResult() {
   $('hres-note').innerHTML = up
     ? `<p class="next">出来栄えが ${starStr(before)} → <b>${starStr(x.stars)}</b>　威力 ×${tierMul(x.tier, x.stars).toFixed(2)}</p>`
     : `<p class="next">いまの ${starStr(x.stars)} を残す（威力 ×${tierMul(x.tier, x.stars).toFixed(2)}）</p>`;
+  const gain = tierGain(HM.w, x.tier);
+  if (gain) $('hres-note').innerHTML += `<p class="next">段${x.tier} で開いた物：<b>${gain}</b>（装備の画面で見られる）</p>`;
   const items = [[r.good, 'いい'], [r.ok, 'よし']];
   $('hres-stats').innerHTML = items.map(([v, l]) => `<div><b>${v}</b><span>${l}</span></div>`).join('');
   sfx.win();
@@ -1313,6 +1316,30 @@ function renderEquip(focus) {
   if (btn?.dataset.g) renderGearDetail('equip-detail', btn.dataset.g);
   else renderEquipDetail(btn?.dataset.w || G.equip.weapons[0]);
 }
+function techNum(X) {
+  return `×${X.pow.reduce((a, b) => a + b, 0).toFixed(1)}${X.brk ? ` ブレイク${X.brk}` : ''}${X.heal ? ` 回復${Math.round(X.heal * 100)}%` : ''}${X.tp ? ` TP+${X.tp}` : ''}`;
+}
+// 一番強い道を「J→J→K→L（名前→名前…）」で
+function routeText(w, tier) {
+  const W = WEAPONS[w];
+  const keys = bestRoute(w, tier);
+  let id = W.base[keys[0]];
+  const names = [W.techs[id].name];
+  for (const k of keys.slice(1)) {
+    id = branchOf(w, id, tier)[k] || W.base[k];
+    names.push(W.techs[id].name);
+  }
+  return `<b>${keys.map((k) => 'JKL'[k]).join('→')}</b>（${names.join('→')}）`;
+}
+// 段で開く物（鍛冶の段の表と、打ちの結果）
+function tierGain(w, t) {
+  const W = WEAPONS[w];
+  const g = (W.grow || []).find((x) => x.tier === t);
+  const out = [];
+  if (g) out.push(`派生 ${W.techs[g.to].name}`);
+  if (t === TRAIT_TIER && W.trait) out.push(`特性 ${W.trait.name}`);
+  return out.join('・');
+}
 function renderEquipDetail(w) {
   const W = WEAPONS[w];
   if (!W) return;
@@ -1320,14 +1347,24 @@ function renderEquipDetail(w) {
   const techs = W.base
     .map((id, k) => {
       const T = W.techs[id];
-      const num = (X) => `×${X.pow.reduce((a, b) => a + b, 0).toFixed(1)}${X.brk ? ` ブレイク${X.brk}` : ''}${X.heal ? ` 回復${Math.round(X.heal * 100)}%` : ''}`;
-      const br = Object.entries(T.branch || {}).map(([kk, n]) => `→ ${'JKL'[kk]} で ${W.techs[n].name}（${num(W.techs[n])}）`).join('　');
-      return `<li><b>${'JKL'[k]}</b><span>${T.name}${T.link == null ? '（締め）' : ''} <i class="num">${num(T)}</i></span><small>${br}</small></li>`;
+      return `<li><b>${'JKL'[k]}</b><span>${T.name}${T.link == null ? '（締め）' : ''} <i class="num">${techNum(T)}</i></span><small>${T.link == null ? '' : 'つないで次の技へ'}</small></li>`;
     })
     .join('');
+  // 派生：つなぐ時のキーで別の技になる（段で増える）
+  const der = Object.keys(W.techs)
+    .map((id) => [id, branchOf(w, id, x.tier)])
+    .filter(([, br]) => Object.keys(br).length)
+    .map(([id, br]) => `<li><span>${W.techs[id].name} から</span><small>${Object.entries(br).map(([kk, n]) => `<b class="key">${'JKL'[kk]}</b> ${W.techs[n].name}${W.techs[n].link == null ? '（締め）' : ''} <i class="num">${techNum(W.techs[n])}</i>`).join('　')}</small></li>`)
+    .join('');
+  const later = (W.grow || []).filter((g) => g.tier > x.tier).map((g) => `<li class="dim"><span>段${g.tier}</span><small>${W.techs[g.from].name} から <b class="key">${'JKL'[g.key]}</b> ${W.techs[g.to].name} <i class="num">${techNum(W.techs[g.to])}</i></small></li>`).join('');
+  const tr7 = W.trait;
+  const route = routeText(w, x.tier);
   $('equip-detail').innerHTML = `<h3 style="color:${W.color}">${W.name}<small>段${x.tier} ${starStr(x.stars)}　威力 ×${tierMul(x.tier, x.stars).toFixed(2)}</small></h3>
     <p class="story">${WEAPON_TEXT[w]}。得意の距離 ${RANGE_TEXT[W.range]}、コンボ ${W.maxChain}段</p>
     <h4>技<small>武器2 なら U・I・O</small></h4><ul class="techs">${techs}</ul>
+    <h4>派生<small>つなぐ時に押すキーで変わる</small></h4><ul class="techs der">${der}${later}</ul>
+    <p class="story">おすすめの道：${route}</p>
+    ${tr7 ? `<p class="story ${x.tier >= TRAIT_TIER ? '' : 'dim'}">特性「${tr7.name}」${x.tier >= TRAIT_TIER ? '' : '（段7 で付く）'}：${tr7.text}</p>` : ''}
     <h4>カットイン<small>敵の番のギャップで。ブレイクが大きい（ブレイクで敵の番が止まる）</small></h4><div class="reward">${W.cut.map((c) => `<span class="chip">${c.name} TP${Math.round(c.tp * (1 + (playerFor(G).tuneAdd.cutTpMul || 0)))}・×${c.pow}・ブレイク${c.brk}${c.heal ? `・回復${Math.round(c.heal * 100)}%` : ''}</span>`).join('')}</div>
     <p class="story">技とカットインの倍率はアタックに掛かる（ほかに段・★・コンボ・距離）。</p>
     <p class="story">フィナーレ（Space、TP 100）はどの武器でも同じ：×${FINALE.pow[0]}・ブレイク${FINALE.brk}。強さは武器1 の段と★で上がり、距離では下がらない（パリィのカウンターも同じ）</p>`;

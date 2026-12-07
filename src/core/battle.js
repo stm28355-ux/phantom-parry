@@ -7,7 +7,7 @@
 // 画面は st.turn（予定と当たり）・st.player・st.enemy・st.events（音と演出の合図）を読む。
 
 import { KIND, ARTS, ENEMIES } from '../data/enemies.js';
-import { WEAPONS, FINALE, rangeMul } from '../data/weapons.js';
+import { WEAPONS, FINALE, rangeMul, branchOf, traitOf } from '../data/weapons.js';
 import { makeTune } from './tune.js';
 
 const RANK_READ = { minion: 0, elite: 1, boss: 2 };
@@ -40,6 +40,7 @@ export function createBattle(opts = {}) {
       read: pl.read ?? 2,
       weapons: pl.weapons ?? ['bow', 'blade'],
       tierMul: pl.tierMul ?? {},
+      tiers: pl.tiers ?? {},
       tp: pl.tp ?? 0,
       combo: 0,
       lane0: 1,
@@ -599,7 +600,8 @@ function cutIn(st, idx, t) {
   }
   const w = p.weapons[idx < 3 ? 0 : 1];
   const C = WEAPONS[w].cut[idx % 3];
-  const need = Math.round(C.tp * st.tune.cutTpMul);
+  const tr7 = trait(st, w);
+  const need = Math.max(0, Math.round(C.tp * st.tune.cutTpMul) - (tr7?.cutTp || 0));
   if (p.tp < need) {
     emit(st, { type: 'cutNoTp', need });
     return;
@@ -609,9 +611,11 @@ function cutIn(st, idx, t) {
   st.stats.cut++;
   addCombo(st, 1);
   const dmg = dealDamage(st, C.pow, w, false);
-  st.enemy.brk += C.brk;
-  emit(st, { type: 'cut', name: C.name, dmg, w, brk: C.brk });
-  if (C.heal && !st.result) healPlayer(st, C.heal);
+  const brk = Math.round(C.brk * (1 + (tr7?.brkMul || 0)));
+  st.enemy.brk += brk;
+  emit(st, { type: 'cut', name: C.name, dmg, w, brk });
+  const heal = (C.heal || 0) + (tr7?.cutHeal || 0);
+  if (heal && !st.result) healPlayer(st, heal);
   if (!st.result) checkBreak(st, t);
 }
 
@@ -647,10 +651,12 @@ function techKey(st, idx, t) {
     const N = c.node;
     if (!c.finale && N.link != null && !c.linked && !c.failed && c.chain < WEAPONS[c.weapon].maxChain + tn.chainAdd) {
       const center = c.s + N.link;
-      if (t >= center - tn.linkHalf && t <= center + tn.linkHalf) {
+      const half = tn.linkHalf + (trait(st, c.weapon)?.linkHalf || 0);
+      if (t >= center - half && t <= center + half) {
         c.linked = true;
         const sw = w !== c.weapon;
-        const nodeId = !sw && N.branch && N.branch[k] ? N.branch[k] : W.base[k];
+        const br = sw ? {} : branchOf(c.weapon, c.nodeId, p.tiers[c.weapon]);
+        const nodeId = br[k] || W.base[k];
         addCombo(st, 1);
         p.tp = Math.min(100, p.tp + st.tune.tpLink + (W.tpBonus || 0));
         st.stats.link++;
@@ -676,7 +682,12 @@ function startTech(st, t, w, nodeId, chain, sw) {
   const N = WEAPONS[w].techs[nodeId];
   const tok = ++st.seq;
   tr.cur = { weapon: w, nodeId, node: N, s: t, chain, sw, linked: false, failed: false, tok };
-  N.hitAt.forEach((h, i) => schedule(st, t + h, 'techHit', { tok, w, pow: N.pow[i], brk: i === 0 ? N.brk : 0, sw, heal: i === 0 ? N.heal || 0 : 0 }));
+  if (N.tp) st.player.tp = Math.min(100, st.player.tp + N.tp);
+  // 特性：ランスは派生の技（キーの最初の技でない技）の威力が上がる。アックスはブレイクが上がる
+  const tr7 = trait(st, w);
+  const powMul = 1 + (tr7?.derMul && !WEAPONS[w].base.includes(nodeId) ? tr7.derMul : 0);
+  const brkMul = 1 + (tr7?.brkMul || 0);
+  N.hitAt.forEach((h, i) => schedule(st, t + h, 'techHit', { tok, w, pow: N.pow[i] * powMul, brk: i === 0 ? Math.round(N.brk * brkMul) : 0, sw, heal: i === 0 ? N.heal || 0 : 0 }));
   schedule(st, t + N.dur, 'techEnd', { tok });
   emit(st, { type: 'tech', w, node: nodeId, name: N.name, chain, sw });
 }
@@ -741,6 +752,11 @@ function addCombo(st, n) {
 
 export function comboMul(combo) {
   return 1 + 0.05 * Math.min(combo, 20);
+}
+
+// 段7 の特性（その武器が段7 のとき）
+function trait(st, w) {
+  return traitOf(w, st.player.tiers?.[w] ?? 1);
 }
 
 function dealDamage(st, pow, w, sw) {

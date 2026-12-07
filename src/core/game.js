@@ -145,10 +145,14 @@ export function playerFor(g) {
   const s = levelStats(g.level);
   const m = mods(g);
   const tm = {};
-  for (const [w, x] of Object.entries(g.weapons)) tm[w] = tierMul(x.tier, x.stars);
+  const tiers = {};
+  for (const [w, x] of Object.entries(g.weapons)) {
+    tm[w] = tierMul(x.tier, x.stars);
+    tiers[w] = x.tier;
+  }
   return {
     hp: s.hp + m.hp, atk: s.atk + m.atk, def: s.def + m.def, spd: s.spd + m.spd, read: 2 + m.read,
-    weapons: g.equip.weapons.slice(), tierMul: tm, tp: 0, tuneAdd: m.tune,
+    weapons: g.equip.weapons.slice(), tierMul: tm, tiers, tp: 0, tuneAdd: m.tune,
   };
 }
 

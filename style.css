@@ -168,3 +168,14 @@ legend { padding: 0 8px; font-weight: 800; color: #ffe9a8; }
 .scene-text small { margin-left: 12px; font-size: 14px; color: #bfb2ef; }
 .scene-text p { margin: 12px 0 0; font-size: 24px; line-height: 1.6; color: #fff; }
 .scene-keys { position: absolute; right: 130px; bottom: 30px; display: flex; gap: 24px; font-size: 15px; color: #d9d0ff; }
+
+/* 派生（段で増える）と段の表の「開く物」 */
+.techs li { padding: 6px 6px; font-size: 15px; grid-template-columns: 30px minmax(150px, 1fr) auto; }
+.techs.der li { grid-template-columns: 130px 1fr; padding: 5px 6px; }
+.techs.der li > span { color: #e8e0ff; font-size: 14px; }
+.techs .key { display: inline-block; min-width: 20px; padding: 0 4px; border-radius: 5px; background: rgba(255,233,168,0.16); color: #ffe9a8; text-align: center; font-size: 12px; }
+.techs li.dim { opacity: 0.55; }
+.techs li.dim > span { color: #b8a8ff; }
+.story.dim { opacity: 0.6; }
+.tiers li { grid-template-columns: 60px 180px 1fr; }
+.tiers li .gain { display: block; color: #9fe8b0; font-size: 12px; margin-top: 2px; }

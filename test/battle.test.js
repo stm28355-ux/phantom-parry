@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createBattle, advance, omen, actionsFor, hitZ, laneAt, mirrorAt } from '../src/core/battle.js';
 import { ENEMIES, ARTS } from '../src/data/enemies.js';
+import { bestRoute } from '../src/data/weapons.js';
 
 // トレーニングの相手を、敵の番から始める（並び：スラスト・スイープ・ウェーブ…）
 function enemyTurn(rot = 0, extra = {}) {
@@ -104,6 +105,37 @@ test('派生：ブレード J→J→K でクロスエッジ', () => {
   advance(st, 3000, [{ t: 100, k: 'k0' }, { t: 500, k: 'k0' }, { t: 900, k: 'k1' }]);
   const names = st.events.filter((e) => e.type === 'tech').map((e) => e.name);
   assert.deepEqual(names, ['スラッシュ', 'リターン', 'クロスエッジ']);
+});
+
+test('段の派生：クロスエッジから L は段1 でピアス、段4 でブレイドダンス、段7 の J でドーンエッジ', () => {
+  const run = (tier, k) => {
+    const st = createBattle({ enemy: 'dozelamb', player: { weapons: ['blade', 'bow'], tiers: { blade: tier } } });
+    advance(st, 3000, [{ t: 100, k: 'k0' }, { t: 500, k: 'k0' }, { t: 900, k: 'k1' }, { t: 1420, k }]);
+    return st.events.filter((e) => e.type === 'tech').map((e) => e.name).at(-1);
+  };
+  assert.equal(run(1, 'k2'), 'ピアス');
+  assert.equal(run(4, 'k2'), 'ブレイドダンス');
+  assert.equal(run(7, 'k0'), 'ドーンエッジ');
+  assert.equal(run(6, 'k0'), 'スラッシュ', '段7 の前は J でスラッシュに戻る');
+});
+
+test('段7 の特性：アックスはブレイクが ＋30%、ボウはカットインの TP が少ない', () => {
+  const brk = (tier) => {
+    const st = createBattle({ enemy: 'dozelamb', player: { weapons: ['axe', 'bow'], tiers: { axe: tier } } });
+    advance(st, 1500, [{ t: 100, k: 'k1' }]);
+    return st.enemy.brk;
+  };
+  assert.equal(brk(1), 10);
+  assert.equal(brk(7), 13);
+  const cut = (tier) => {
+    const st = enemyTurn(3, { player: { spd: 12, weapons: ['bow', 'blade'], tiers: { bow: tier } } });
+    st.player.tp = 15;
+    const a = st.turn.arts[0];
+    advance(st, a.gapFrom + 200, [{ t: a.hits[0].T, k: 'guard' }, { t: a.gapFrom + 100, k: 'k0' }]);
+    return st.stats.cut;
+  };
+  assert.equal(cut(1), 0, 'TP 20 に足りない');
+  assert.equal(cut(7), 1, '特性で TP 10 で出せる');
 });
 
 test('アクションを使い切ると敵の番になる', () => {
@@ -426,4 +458,11 @@ test('割り込み：決まった番目の敵の番の後、自分の番の途�
 test('女王の手鏡：自分の番の技が1つ多い', () => {
   const st = createBattle({ enemy: 'dozelamb', player: { spd: 10, tuneAdd: { actionsAdd: 1 } } });
   assert.equal(st.turn.actions, actionsFor(10) + 1);
+});
+
+test('一番強い道：段で開いた派生を使う', () => {
+  assert.deepEqual(bestRoute('blade', 1), [0, 0, 1, 2]);
+  assert.deepEqual(bestRoute('blade', 7), [0, 0, 1, 0]);
+  assert.deepEqual(bestRoute('axe', 7), [0, 2]);
+  for (const w of ['blade', 'bow', 'lance', 'axe', 'wand']) assert.ok(bestRoute(w, 7, 9).length >= 2);
 });

@@ -2,7 +2,7 @@
 // 絵は試作の仮。④絵 で見本を2方向出してから描き直す。色と形で種類が分かるように（文字を読まなくても）。
 
 import { laneAt, omen, hitZ, BLIZZARD_Z, liveArts, specLanes, mirrorAt, MIRROR_TAIL } from '../core/battle.js';
-import { WEAPONS, rangeMul } from '../data/weapons.js';
+import { WEAPONS, rangeMul, branchOf } from '../data/weapons.js';
 import { drawEnemyArt } from './enemy-art.js';
 
 export const W = 1280;
@@ -1396,7 +1396,7 @@ export function drawLinkRing(g, st, t, V) {
     g.fill();
   }
   // 派生のキー（金）
-  const keys = Object.keys(N.branch || {}).map((b) => ['J', 'K', 'L', 'U', 'I', 'O'][st.player.weapons.indexOf(c.weapon) * 3 + Number(b)]);
+  const keys = Object.keys(branchOf(c.weapon, c.nodeId, st.player.tiers?.[c.weapon])).map((b) => ['J', 'K', 'L', 'U', 'I', 'O'][st.player.weapons.indexOf(c.weapon) * 3 + Number(b)]);
   if (keys.length) {
     noGlow(g);
     g.font = font(18, 800);
@@ -1644,10 +1644,11 @@ export function drawRightHud(g, st, t) {
       if (mine) {
         if (canLink) {
           const sw = w !== cur.weapon;
-          const nid = !sw && cur.node.branch?.[k] ? cur.node.branch[k] : Wd.base[k];
+          const bk = sw ? null : branchOf(cur.weapon, cur.nodeId, st.player.tiers?.[cur.weapon])[k];
+          const nid = bk || Wd.base[k];
           name = Wd.techs[nid].name;
           gid = nid;
-          hot = !sw && !!cur.node.branch?.[k];
+          hot = !!bk;
           sub = sw ? 'スイッチ' : hot ? '派生' : '';
           usable = true;
         } else {

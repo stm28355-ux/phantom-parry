@@ -3,7 +3,7 @@
 
 import { createBattle, advance, laneAt, airAt, liveArts, mirrorAt } from '../core/battle.js';
 import { KIND } from '../data/enemies.js';
-import { WEAPONS, rangeMul } from '../data/weapons.js';
+import { WEAPONS, rangeMul, bestRoute } from '../data/weapons.js';
 
 export const PROFILES = {
   // うまい人：ずれ ±20ms、アーツを知っている、パリィを狙う、カットインを使う
@@ -106,8 +106,8 @@ export function makeBot(profile, seed = 1) {
     }
   }
 
-  // 自分の番：その場その場で押す（技が終わったら次、つなぎ目が来たらリンク）
-  const SEQ = { blade: [0, 0, 1, 2], bow: [0, 2, 2], lance: [0, 0, 2], axe: [0, 2], wand: [0, 2] };
+  // 自分の番：その場その場で押す（技が終わったら次、つなぎ目が来たらリンク）。道は段で開いた派生まで見て一番強いもの
+  const routeOf = (st, w) => bestRoute(w, st.player.tiers?.[w] ?? 1, WEAPONS[w].maxChain + st.tune.chainAdd);
   let linkTok = null;
   function playerThink(st, now) {
     const tr = st.turn;
@@ -117,7 +117,7 @@ export function makeBot(profile, seed = 1) {
     if (c) {
       if (c.finale || c.linked || c.failed || c.tok === linkTok) return;
       const W = WEAPONS[c.weapon];
-      const seq = SEQ[c.weapon] ?? [0, 1, 2];
+      const seq = routeOf(st, c.weapon);
       if (c.node.link == null || c.chain >= W.maxChain + st.tune.chainAdd || c.chain >= seq.length) return;
       linkTok = c.tok;
       const base = p.weapons.indexOf(c.weapon) * 3;
@@ -135,7 +135,7 @@ export function makeBot(profile, seed = 1) {
     const ws = p.weapons.map((w, i) => ({ w, i, m: rangeMul(WEAPONS[w].range, st.enemy.distance) }));
     ws.sort((a, b) => b.m - a.m || a.i - b.i);
     const best = ws[0];
-    const seq = SEQ[best.w] ?? [0, 1, 2];
+    const seq = routeOf(st, best.w);
     // ワンドを持っていて HP が半分より下なら、ヒールから
     const wi = p.weapons.indexOf('wand');
     if (wi >= 0 && p.hp < p.maxHp * 0.5) {
