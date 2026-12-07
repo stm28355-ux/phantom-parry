@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { newGame, migrate, addExp, expToNext, playerFor, tierMul, startSortie, afterBattle, hpForBattle, finishQuest, questOpen, medalsEarned, battlePlayer } from '../src/core/game.js';
+import { newGame, migrate, addExp, expToNext, playerFor, tierMul, startSortie, afterBattle, hpForBattle, finishQuest, questOpen, medalsEarned, battlePlayer, equipAcc } from '../src/core/game.js';
 import { findQuest } from '../src/data/regions.js';
 import { runBattle } from '../src/bots/bot.js';
 import { createBattle } from '../src/core/battle.js';
@@ -174,4 +174,16 @@ test('テストモードの進み具合：メダルは取っておらず、会�
   assert.ok(Object.values(g.quests).every((q) => q.medals.every((m) => !m)));
   assert.ok(g.met.includes('hummingwitch') && !g.met.includes('tideeel'));
   assert.ok(g.equip.armor);
+});
+
+test('暖炉のお守り：雑魚に勝つと HP がふだんより 10% 多く戻る', () => {
+  const g = newGame();
+  g.regions = [1, 2, 3, 4];
+  g.owned.acc.push('hearth');
+  const s0 = startSortie(g, 'r1q1');
+  afterBattle(s0, { result: 'win', hpLeft: 10, stats: {}, ms: 1000 });
+  equipAcc(g, 'hearth');
+  const s1 = startSortie(g, 'r1q1');
+  afterBattle(s1, { result: 'win', hpLeft: 10, stats: {}, ms: 1000 });
+  assert.equal(s1.hp - s0.hp, Math.round(s1.maxHp * 0.4) - Math.round(s0.maxHp * 0.3));
 });

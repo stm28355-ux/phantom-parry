@@ -67,6 +67,7 @@ function noise({ dur = 0.15, vol: v = 0.25, at = null, f = 1200, q = 0.8, type =
   const t = Math.max(ctx.currentTime, at ?? ctx.currentTime);
   const s = ctx.createBufferSource();
   s.buffer = noiseBuf;
+  s.loop = true; // 長い音（吹雪）でも途切れない
   const fl = ctx.createBiquadFilter();
   fl.type = type;
   fl.frequency.setValueAtTime(f, t);
@@ -203,6 +204,10 @@ export const sfx = {
   },
   bell(at) {
     for (const [f, v, d] of [[220, 0.16, 1.6], [440, 0.08, 1.2], [587, 0.05, 1.0], [880, 0.03, 0.7]]) tone({ at, f, type: 'sine', dur: d, vol: v, attack: 0.006 });
+  },
+  // 吹雪：ひゅう（at から dur 秒）
+  wind(at, dur) {
+    noise({ at, dur: Math.max(0.4, dur), vol: 0.16, f: 900, f2: 1600, q: 0.8, type: 'bandpass' });
   },
   heal() {
     tone({ f: 784, f2: 1175, type: 'sine', dur: 0.25, vol: 0.12 });

@@ -28,6 +28,14 @@ export const ARMOR = {
     name: '時計塔の鎧', region: 3, weight: 'heavy', text: 'HP＋50・ディフェンス＋7・スピード−5・ガードで受ける量 −8%（重い）',
     mod: { hp: 50, def: 7, spd: -5, tune: { guardMul: -0.08 } }, cost: { clock_gear: 6, knight_spring: 2 },
   },
+  snow_cape: {
+    name: 'ゆきうさぎのケープ', region: 4, weight: 'light', text: 'HP＋32・スピード＋11・ディフェンス＋3（軽い）',
+    mod: { hp: 32, spd: 11, def: 3 }, cost: { snow_crystal: 6, bear_fur: 1 },
+  },
+  glacier_plate: {
+    name: 'グレイシャーの鎧', region: 4, weight: 'heavy', text: 'HP＋66・ディフェンス＋9・スピード−6・ガードで受ける量 −10%（重い）',
+    mod: { hp: 66, def: 9, spd: -6, tune: { guardMul: -0.1 } }, cost: { snow_crystal: 6, bear_fur: 2 },
+  },
 };
 
 export const ACCS = {
@@ -78,5 +86,21 @@ export const ACCS = {
   stopped_hand: {
     name: '止まった針', region: 3, text: 'フィナーレの威力 ×1.4、そのかわりディフェンス −4',
     mod: { def: -4, tune: { finaleMul: 0.4 } }, cost: { cuckoo_plume: 2, keeper_key: 1 },
+  },
+  aurora_brooch: {
+    name: 'オーロラのブローチ', region: 4, text: 'リード＋1（オーメンの札が1枚多く見える）',
+    mod: { read: 1 }, cost: { snow_crystal: 4, aurora_tail: 1 },
+  },
+  frost_ring: {
+    name: '雪の結晶の指輪', region: 4, text: 'ジャストステップの幅 届く前 ＋15ms・届いた後 ＋10ms',
+    mod: { tune: { stepEarly: 15, stepLate: 10 } }, cost: { snow_crystal: 4, aurora_tail: 1 },
+  },
+  hearth: {
+    name: '暖炉のお守り', region: 4, text: '雑魚に勝つたび HP がさらに 10% 戻る（ふだんの 30% に足す）',
+    mod: { tune: { winHeal: 0.1 } }, cost: { aurora_tail: 2 },
+  },
+  ice_fang: {
+    name: '氷の牙', region: 4, text: 'アタック＋8、そのかわりガードで受ける量 ＋15%',
+    mod: { atk: 8, tune: { guardMul: 0.15 } }, cost: { aurora_tail: 2, globe_shard: 1 },
   },
 };

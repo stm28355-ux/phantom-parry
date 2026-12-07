@@ -121,6 +121,41 @@ export const REGIONS = [
       },
     ],
   },
+  {
+    id: 4,
+    name: 'スノウグローブ',
+    dream: '閉じこめられた雪',
+    material: 'snow_crystal',
+    bossMat: 'globe_shard',
+    color: '#bfe0ff',
+    quests: [
+      {
+        id: 'r4q1', name: 'ガラスの中の雪', text: '雪がやまない小さな町。ガラスの空の下で、白い熊が道をふさいでいる。',
+        battles: ['frostbunny', 'snowman', 'frostbunny', 'glacierbear'],
+        medals: [{ kind: 'nohit' }, { kind: 'parry', n: 7 }, { kind: 'time', sec: 330 }],
+      },
+      {
+        id: 'r4q2', name: 'オーロラの丘', text: '丘の上のオーロラが、旅人を迷わせる。光の狐のいたずららしい。',
+        battles: ['snowman', 'penguin', 'snowman', 'aurorafox'],
+        medals: [{ kind: 'nohit' }, { kind: 'parry', n: 8 }, { kind: 'time', sec: 330 }],
+      },
+      {
+        id: 'r4q3', name: '凍った湖', text: '凍った湖の上を、ペンギンたちがすべっている。その奥で熊が荒ぶっている。',
+        battles: ['penguin', 'frostbunny', 'glacierbear_x'],
+        medals: [{ kind: 'nohit' }, { kind: 'parry', n: 8 }, { kind: 'time', sec: 360 }],
+      },
+      {
+        id: 'r4q4', name: '吹雪の森', text: '吹雪で何も見えない森。オーロラの狐が荒ぶっている。',
+        battles: ['frostbunny', 'penguin', 'snowman', 'aurorafox_x'],
+        medals: [{ kind: 'nohit' }, { kind: 'parry', n: 9 }, { kind: 'time', sec: 360 }],
+      },
+      {
+        id: 'r4q5', name: 'ガラスの人形', text: '雪を閉じこめていたのは、だれかが置いていった人形だった。ひとりにしないでと、グローブを揺らしている。',
+        battles: ['snowman', 'penguin', 'frostbunny', 'frostdoll'],
+        medals: [{ kind: 'nohit' }, { kind: 'parry', n: 9 }, { kind: 'time', sec: 420 }],
+      },
+    ],
+  },
 ];
 
 // 素材の名前（画面に出す）
@@ -137,6 +172,10 @@ export const MATERIALS = {
   knight_spring: { name: '騎士のぜんまい', region: 3 },
   cuckoo_plume: { name: 'カッコウの尾羽', region: 3 },
   keeper_key: { name: '時の鍵', region: 3 },
+  snow_crystal: { name: '雪の結晶', region: 4 },
+  bear_fur: { name: '白熊の毛皮', region: 4 },
+  aurora_tail: { name: 'オーロラの尾', region: 4 },
+  globe_shard: { name: 'グローブのかけら', region: 4 },
 };
 
 // 敵を倒したときの素材（運なし：決まった物が決まった数）
@@ -165,6 +204,14 @@ export const DROPS = {
   clockknight_x: { knight_spring: 2 },
   cuckoohawk_x: { cuckoo_plume: 2 },
   timekeeper: { keeper_key: 2 },
+  frostbunny: { snow_crystal: 2 },
+  snowman: { snow_crystal: 2 },
+  penguin: { snow_crystal: 2 },
+  glacierbear: { bear_fur: 1 },
+  aurorafox: { aurora_tail: 1 },
+  glacierbear_x: { bear_fur: 2 },
+  aurorafox_x: { aurora_tail: 2 },
+  frostdoll: { globe_shard: 2 },
 };
 
 export function findQuest(id) {

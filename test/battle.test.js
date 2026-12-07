@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createBattle, advance, omen, actionsFor } from '../src/core/battle.js';
+import { createBattle, advance, omen, actionsFor, hitZ } from '../src/core/battle.js';
 import { ENEMIES, ARTS } from '../src/data/enemies.js';
 
 // トレーニングの相手を、敵の番から始める（並び：スラスト・スイープ・ウェーブ…）
@@ -331,4 +331,27 @@ test('砂時計：コンボの長さの上限が1段のびる', () => {
   };
   assert.equal(lim(0), 3, "ブレードは4段（リンク3回）まで");
   assert.equal(lim(1), 4, "砂時計で5段（リンク4回）");
+});
+
+test('フェイント：途中で止まった分だけ遅れて届き、早く動くとジャストにならない', () => {
+  const st = createBattle({ enemy: 'snowman', start: 'enemy', player: { spd: 0, read: 6, hp: 9999 }, seen: Object.keys(ARTS) });
+  const a = st.turn.arts.find((x) => x.id === 'snow_ball');
+  const h = a.hits[0];
+  assert.equal(h.T - h.launch, st.tune.travel.mid + 450);
+  // 止まっている間は同じ所
+  const travel = h.T - h.launch - 450;
+  const stop = h.launch + travel * 0.5;
+  assert.ok(Math.abs(hitZ(h, stop + 10) - 0.5) < 1e-9 && Math.abs(hitZ(h, stop + 400) - 0.5) < 1e-9);
+  assert.ok(hitZ(h, h.T) === 0);
+  // 止まらないつもりで動く（止まる分だけ早い）→ ステップ
+  advance(st, h.T + 100, [{ t: h.T - 450 - 80, k: 'right' }]);
+  assert.equal(h.outcome, 'step');
+});
+
+test('吹雪：決まった番目のアーツに雪の印、札にも出る。ボットは見えてから決める', () => {
+  const st = createBattle({ enemy: 'frostdoll', start: 'enemy', player: { spd: 0, read: 6, hp: 9999 }, seen: Object.keys(ARTS) });
+  const a = st.turn.arts.find((x) => x.blizzard);
+  assert.ok(a);
+  assert.ok(omen(st).some((c) => c.blizzard));
+  assert.equal(st.turn.arts.filter((x) => x.blizzard).length, 1);
 });

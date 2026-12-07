@@ -203,6 +203,7 @@ function cues(bt) {
     const color = { thrust: 1, sweep: 0.9, wave: 0.75, slam: 0.6, grab: 1.15, lowgrab: 0.68 }[a.kind] ?? 1;
     sfx.windup(audioAt(s, bt), (a.release - s) / 1000 / B.speed, color);
     sfx.release(audioAt(a.release, bt));
+    if (a.blizzard) sfx.wind(audioAt(s, bt), (a.last - s) / 1000 / B.speed);
   }
   // 時の鐘：最後の当たりから チク・タク・ゴーン（3拍目にスラムが届く）
   for (const a of tr.arts) {

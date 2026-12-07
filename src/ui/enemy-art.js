@@ -110,6 +110,21 @@ function gear(g, x, y, r, teeth, rot, color, hole) {
   }
   g.restore();
 }
+// 雪の結晶（絵の模様）
+function snowflakeArt(g, x, y, r) {
+  g.save();
+  g.translate(x, y);
+  g.strokeStyle = g.fillStyle;
+  g.lineWidth = 1.5;
+  for (let i = 0; i < 3; i++) {
+    g.rotate(Math.PI / 3);
+    g.beginPath();
+    g.moveTo(-r, 0);
+    g.lineTo(r, 0);
+    g.stroke();
+  }
+  g.restore();
+}
 // 荒ぶる型のオーラ（絵の後ろ）
 function wildAura(g, t, h) {
   g.save();
@@ -1639,11 +1654,395 @@ export const ENEMY_ART = {
       g.stroke();
     }
   },
+
+  // ── 地域4 スノウグローブ ──
+  frostbunny(g, t, ws, color) {
+    const up = ws?.phase === 'windup' ? ws.k : ws?.phase === 'release' ? 1 - ws.k : 0;
+    const hop = Math.abs(Math.sin(t / 240)) * 8 + 10 * up;
+    // 影の上で跳ねる
+    g.save();
+    g.translate(0, -hop);
+    // 足
+    g.fillStyle = shade(color, -0.12);
+    ell(g, -16, -6, 14, 7);
+    ell(g, 16, -6, 14, 7);
+    // 耳（溜めで立つ）
+    for (const s of [-1, 1]) {
+      g.save();
+      g.translate(s * 12, -66);
+      g.rotate(s * (0.35 - 0.3 * up));
+      g.fillStyle = color;
+      ell(g, 0, -26, 10, 28);
+      g.fillStyle = '#ffc6d8';
+      ell(g, 0, -24, 5, 20);
+      g.restore();
+    }
+    // 体
+    const bg = g.createRadialGradient(-10, -46, 6, 0, -36, 44);
+    bg.addColorStop(0, '#ffffff');
+    bg.addColorStop(1, shade(color, -0.15));
+    g.fillStyle = bg;
+    ell(g, 0, -36, 36, 32);
+    // しっぽ
+    g.fillStyle = '#ffffff';
+    ell(g, 30, -22, 9, 9);
+    // マフラー
+    g.fillStyle = '#7fb3ff';
+    rr(g, -24, -30, 48, 9, 4);
+    g.fill();
+    g.fillRect(10, -24, 8, 16);
+    // 顔
+    sleepyEyes(g, 11, -46, 5, '#3a3a5a');
+    blush(g, 20, -38, 5);
+    g.fillStyle = '#ff9fb8';
+    ell(g, 0, -40, 3.5, 2.5);
+    // 雪の粒
+    g.fillStyle = 'rgba(255,255,255,0.8)';
+    for (let i = 0; i < 4; i++) {
+      const k = (t / 1500 + i / 4) % 1;
+      ell(g, -30 + i * 20, -80 + k * 70, 2, 2);
+    }
+    g.restore();
+  },
+
+  snowman(g, t, ws, color) {
+    const up = ws?.phase === 'windup' ? ws.k : ws?.phase === 'release' ? 1 - ws.k : 0;
+    const ball = (x, y, r) => {
+      const gr = g.createRadialGradient(x - r * 0.35, y - r * 0.35, r * 0.1, x, y, r);
+      gr.addColorStop(0, '#ffffff');
+      gr.addColorStop(1, shade(color, -0.22));
+      g.fillStyle = gr;
+      ell(g, x, y, r, r * 0.95);
+    };
+    ball(0, -32, 36);
+    ball(0, -86, 26);
+    // 枝の腕（右で雪玉を構える）
+    g.strokeStyle = '#6a4a2a';
+    g.lineWidth = 4;
+    g.lineCap = 'round';
+    g.beginPath();
+    g.moveTo(-22, -62);
+    g.lineTo(-52, -78);
+    g.moveTo(-42, -73);
+    g.lineTo(-48, -88);
+    g.stroke();
+    g.save();
+    g.translate(22, -62);
+    g.rotate(-0.4 - 1.4 * up);
+    g.beginPath();
+    g.moveTo(0, 0);
+    g.lineTo(32, -10);
+    g.moveTo(22, -7);
+    g.lineTo(28, -20);
+    g.stroke();
+    ball(36, -14, 9);
+    g.restore();
+    // ボタン
+    g.fillStyle = '#3a3a5a';
+    for (const y of [-46, -30, -14]) ell(g, 0, y, 3.5, 3.5);
+    // 帽子（バケツ）
+    g.fillStyle = '#5a6a9a';
+    g.beginPath();
+    g.moveTo(-16, -106);
+    g.lineTo(-12, -128);
+    g.lineTo(12, -128);
+    g.lineTo(16, -106);
+    g.closePath();
+    g.fill();
+    g.fillStyle = '#7f90c0';
+    g.fillRect(-20, -108, 40, 5);
+    // 顔
+    sleepyEyes(g, 9, -92, 4, '#2a2a3a');
+    blush(g, 15, -84, 4);
+    g.fillStyle = '#ff9a3d';
+    g.beginPath();
+    g.moveTo(-2, -86);
+    g.lineTo(14, -82);
+    g.lineTo(-2, -80);
+    g.closePath();
+    g.fill();
+    // マフラー
+    g.fillStyle = '#e05a6a';
+    rr(g, -22, -66, 44, 8, 4);
+    g.fill();
+    g.fillRect(-16, -62, 8, 18);
+  },
+
+  penguin(g, t, ws, color) {
+    const up = ws?.phase === 'windup' ? ws.k : ws?.phase === 'release' ? 1 - ws.k : 0;
+    g.rotate(Math.sin(t / 330) * 0.08 - 0.25 * up);
+    // 足
+    g.fillStyle = '#ffb35f';
+    ell(g, -12, -3, 10, 4);
+    ell(g, 12, -3, 10, 4);
+    // 体
+    const bg = g.createLinearGradient(-36, 0, 36, 0);
+    bg.addColorStop(0, shade(color, -0.35));
+    bg.addColorStop(0.5, color);
+    bg.addColorStop(1, shade(color, -0.45));
+    g.fillStyle = bg;
+    ell(g, 0, -44, 32, 44);
+    g.fillStyle = '#f6f8ff';
+    ell(g, 0, -36, 21, 32);
+    // ひれ（溜めで広げる）
+    for (const s of [-1, 1]) {
+      g.save();
+      g.translate(s * 28, -54);
+      g.rotate(s * (0.3 + 1.0 * up));
+      g.fillStyle = shade(color, -0.3);
+      ell(g, s * 6, 18, 9, 22);
+      g.restore();
+    }
+    // 顔
+    sleepyEyes(g, 10, -64, 4.5, '#2a2a3a');
+    blush(g, 17, -56, 4.5);
+    g.fillStyle = '#ffb35f';
+    g.beginPath();
+    g.moveTo(-6, -58);
+    g.lineTo(6, -58);
+    g.lineTo(0, -50);
+    g.fill();
+    // ニット帽
+    g.fillStyle = '#9fd39a';
+    g.beginPath();
+    g.arc(0, -80, 20, Math.PI, 0);
+    g.fill();
+    g.fillStyle = '#f6f8ff';
+    g.fillRect(-21, -82, 42, 6);
+    ell(g, 0, -102, 7, 7);
+  },
+
+  glacierbear(g, t, ws, color) {
+    const up = ws?.phase === 'windup' ? ws.k : ws?.phase === 'release' ? 1 - ws.k : 0;
+    const breath = Math.sin(t / 600) * 2;
+    // 足
+    g.fillStyle = shade(color, -0.25);
+    ell(g, -26, -10, 18, 11);
+    ell(g, 26, -10, 18, 11);
+    // 体
+    const bg = g.createRadialGradient(-16, -84, 10, 0, -60, 70);
+    bg.addColorStop(0, '#ffffff');
+    bg.addColorStop(1, shade(color, -0.2));
+    g.fillStyle = bg;
+    ell(g, 0, -58 + breath, 56, 52);
+    // 氷のよろい（肩の結晶）
+    g.fillStyle = 'rgba(160,220,255,0.85)';
+    for (const s of [-1, 1]) {
+      g.beginPath();
+      g.moveTo(s * 30, -96);
+      g.lineTo(s * 44, -128);
+      g.lineTo(s * 52, -96);
+      g.closePath();
+      g.fill();
+      g.beginPath();
+      g.moveTo(s * 40, -92);
+      g.lineTo(s * 60, -112);
+      g.lineTo(s * 60, -86);
+      g.closePath();
+      g.fill();
+    }
+    // 腕（溜めで広げる＝ベアハッグ）
+    for (const s of [-1, 1]) {
+      g.save();
+      g.translate(s * 46, -70);
+      g.rotate(s * (0.2 + 1.1 * up));
+      g.fillStyle = shade(color, -0.08);
+      ell(g, s * 8, 22, 16, 30);
+      g.fillStyle = '#7a8aa8';
+      for (let i = -1; i <= 1; i++) ell(g, s * 8 + i * 6, 48, 3, 4);
+      g.restore();
+    }
+    // 頭
+    g.fillStyle = '#ffffff';
+    ell(g, 0, -110 + breath, 32, 28);
+    for (const s of [-1, 1]) {
+      g.fillStyle = '#ffffff';
+      ell(g, s * 24, -132 + breath, 10, 10);
+      g.fillStyle = '#c8d8f0';
+      ell(g, s * 24, -132 + breath, 5, 5);
+    }
+    g.fillStyle = '#eef4ff';
+    ell(g, 0, -100 + breath, 15, 11);
+    g.fillStyle = '#2a2a3a';
+    ell(g, 0, -105 + breath, 5, 3.5);
+    // 目（半分とじ・青く光る）
+    g.save();
+    glow(g, '#7fd0ff', 6 + 10 * up);
+    g.fillStyle = '#7fd0ff';
+    for (const s of [-1, 1]) {
+      g.beginPath();
+      g.ellipse(s * 13, -116 + breath, 5, 2.5 + 1.5 * up, 0, 0, Math.PI * 2);
+      g.fill();
+    }
+    g.restore();
+    // 吐く息
+    g.fillStyle = 'rgba(230,245,255,0.6)';
+    const k = (t / 1600) % 1;
+    ell(g, 6 + k * 20, -92 - k * 14, 6 + k * 8, 4 + k * 6);
+  },
+
+  aurorafox(g, t, ws, color) {
+    const up = ws?.phase === 'windup' ? ws.k : ws?.phase === 'release' ? 1 - ws.k : 0;
+    // オーロラの尾（3本、色が流れる）
+    for (let i = 0; i < 3; i++) {
+      g.save();
+      g.translate(-20, -40);
+      g.rotate(-0.6 + i * 0.45 + Math.sin(t / 500 + i) * 0.12 - 0.3 * up);
+      const tg = g.createLinearGradient(0, 0, -90, 0);
+      const hue = (t / 30 + i * 60) % 360;
+      tg.addColorStop(0, color);
+      tg.addColorStop(0.6, `hsla(${hue},80%,75%,0.85)`);
+      tg.addColorStop(1, `hsla(${(hue + 80) % 360},80%,80%,0)`);
+      g.fillStyle = tg;
+      g.beginPath();
+      g.moveTo(0, -8);
+      g.quadraticCurveTo(-50, -26, -96, -6);
+      g.quadraticCurveTo(-50, 14, 0, 8);
+      g.closePath();
+      g.fill();
+      g.restore();
+    }
+    // 足
+    g.fillStyle = shade(color, -0.3);
+    for (const x of [-18, -6, 10, 22]) {
+      rr(g, x - 4, -22, 8, 22, 4);
+      g.fill();
+    }
+    // 体
+    const bg = g.createLinearGradient(0, -70, 0, -20);
+    bg.addColorStop(0, shade(color, 0.3));
+    bg.addColorStop(1, shade(color, -0.2));
+    g.fillStyle = bg;
+    ell(g, 4, -40, 34, 22);
+    g.fillStyle = '#ffffff';
+    ell(g, 14, -34, 16, 12);
+    // 頭
+    g.save();
+    g.translate(26, -70);
+    g.rotate(-0.1 - 0.2 * up);
+    g.fillStyle = shade(color, 0.15);
+    g.beginPath();
+    g.moveTo(-18, 6);
+    g.quadraticCurveTo(-20, -18, 0, -20);
+    g.quadraticCurveTo(22, -18, 30, 4);
+    g.quadraticCurveTo(10, 14, -18, 6);
+    g.fill();
+    for (const ex of [-10, 8]) {
+      g.beginPath();
+      g.moveTo(ex - 6, -14);
+      g.lineTo(ex, -36);
+      g.lineTo(ex + 6, -14);
+      g.fill();
+    }
+    g.fillStyle = '#2a2a3a';
+    ell(g, 30, 3, 3.5, 3);
+    // 目（細い・きらり）
+    g.strokeStyle = '#2a3a4a';
+    g.lineWidth = 2.2;
+    g.lineCap = 'round';
+    for (const ex of [-6, 10]) {
+      g.beginPath();
+      g.arc(ex, -5, 4, 0.1 * Math.PI, 0.9 * Math.PI);
+      g.stroke();
+    }
+    g.fillStyle = '#ffffff';
+    star(g, 16, -12, 3 + 2 * up);
+    g.restore();
+    // 首の鈴
+    g.fillStyle = '#ffd166';
+    ell(g, 18, -50, 5, 5);
+  },
+
+  frostdoll(g, t, ws, color) {
+    const up = ws?.phase === 'windup' ? ws.k : ws?.phase === 'release' ? 1 - ws.k : 0;
+    const fy = Math.sin(t / 800) * 4;
+    // スノウグローブ（後ろの大きなガラス玉）
+    g.save();
+    g.translate(0, -132 + fy * 0.5);
+    const gg = g.createRadialGradient(-40, -50, 10, 0, 0, 120);
+    gg.addColorStop(0, 'rgba(255,255,255,0.35)');
+    gg.addColorStop(0.7, 'rgba(180,220,255,0.18)');
+    gg.addColorStop(1, 'rgba(180,220,255,0.05)');
+    g.fillStyle = gg;
+    ell(g, 0, 0, 118, 118);
+    g.strokeStyle = 'rgba(220,240,255,0.7)';
+    g.lineWidth = 3;
+    g.beginPath();
+    g.arc(0, 0, 118, 0, Math.PI * 2);
+    g.stroke();
+    g.strokeStyle = 'rgba(255,255,255,0.8)';
+    g.lineWidth = 6;
+    g.beginPath();
+    g.arc(0, 0, 102, -2.5, -1.9);
+    g.stroke();
+    // 中で舞う雪（溜めで速く）
+    g.fillStyle = 'rgba(255,255,255,0.9)';
+    for (let i = 0; i < 28; i++) {
+      const a = i * 2.4 + t / (900 - 600 * up);
+      const r = 30 + ((i * 37) % 80);
+      ell(g, Math.cos(a) * r, Math.sin(a * 1.3) * r * 0.8, 2 + (i % 3), 2 + (i % 3));
+    }
+    g.restore();
+    // 台座
+    g.fillStyle = '#6a4a8a';
+    rr(g, -60, -16, 120, 16, 6);
+    g.fill();
+    g.fillStyle = '#d9a441';
+    g.fillRect(-60, -18, 120, 4);
+    // ドレス
+    const dg = g.createLinearGradient(0, -120, 0, -16);
+    dg.addColorStop(0, '#ffffff');
+    dg.addColorStop(1, color);
+    g.fillStyle = dg;
+    g.beginPath();
+    g.moveTo(-14, -118 + fy);
+    g.quadraticCurveTo(-56, -50, -60, -18);
+    g.quadraticCurveTo(0, -6, 60, -18);
+    g.quadraticCurveTo(56, -50, 14, -118 + fy);
+    g.closePath();
+    g.fill();
+    g.fillStyle = 'rgba(160,210,255,0.6)';
+    for (let i = 0; i < 5; i++) snowflakeArt(g, -36 + i * 18, -40 - (i % 2) * 18 + fy * 0.3, 6);
+    // 腕（溜めで両手を上げてグローブを揺らす）
+    for (const s of [-1, 1]) {
+      g.save();
+      g.translate(s * 14, -112 + fy);
+      g.rotate(s * (0.5 + 1.6 * up));
+      g.fillStyle = '#f6eef8';
+      rr(g, -4, 0, 8, 34, 4);
+      g.fill();
+      g.restore();
+    }
+    // 頭
+    g.fillStyle = '#f9eef4';
+    ell(g, 0, -134 + fy, 18, 19);
+    // 髪（白銀）
+    g.fillStyle = '#e8eeff';
+    g.beginPath();
+    g.arc(0, -138 + fy, 21, Math.PI * 1.05, Math.PI * 1.95);
+    g.fill();
+    for (const s of [-1, 1]) ell(g, s * 18, -122 + fy, 7, 16);
+    // 冠
+    g.fillStyle = '#bfe0ff';
+    g.beginPath();
+    g.moveTo(-14, -154 + fy);
+    for (let i = 0; i <= 4; i++) {
+      g.lineTo(-14 + i * 7, -154 + fy - (i % 2 ? 4 : 12));
+    }
+    g.lineTo(14, -154 + fy);
+    g.closePath();
+    g.fill();
+    // 顔（ガラスの涙）
+    sleepyEyes(g, 7, -134 + fy, 4, '#5a6a9a');
+    blush(g, 11, -127 + fy, 3.5);
+    g.fillStyle = 'rgba(160,220,255,0.9)';
+    ell(g, 9, -124 + fy + ((t / 900) % 1) * 6, 2, 3);
+  },
 };
 
 // 大きい絵を帯にかからない高さに収める
-const SCALE = { sleepmoth: 0.92, slumberwolf: 0.9, hummingwitch: 0.8, buoyknight: 0.88, ghostcaptain: 0.72, clockknight: 0.88, cuckoohawk: 0.95, timekeeper: 0.62 };
-const HEIGHT = { dozelamb: 100, hushowl: 134, sleepmoth: 150, pillowcap: 112, slumberwolf: 150, hummingwitch: 175, drowncrab: 90, bubblefish: 140, anchorghost: 130, tideeel: 150, buoyknight: 155, ghostcaptain: 200, gearmouse: 96, tickbat: 140, chimegolem: 118, clockknight: 162, cuckoohawk: 142, timekeeper: 262 };
+const SCALE = { sleepmoth: 0.92, slumberwolf: 0.9, hummingwitch: 0.8, buoyknight: 0.88, ghostcaptain: 0.72, clockknight: 0.88, cuckoohawk: 0.95, timekeeper: 0.62, glacierbear: 0.95, frostdoll: 0.6 };
+const HEIGHT = { dozelamb: 100, hushowl: 134, sleepmoth: 150, pillowcap: 112, slumberwolf: 150, hummingwitch: 175, drowncrab: 90, bubblefish: 140, anchorghost: 130, tideeel: 150, buoyknight: 155, ghostcaptain: 200, gearmouse: 96, tickbat: 140, chimegolem: 118, clockknight: 162, cuckoohawk: 142, timekeeper: 262, frostbunny: 120, snowman: 128, penguin: 104, glacierbear: 142, aurorafox: 106, frostdoll: 250 };
 
 // id の絵を描く（足元が原点）。見つからなければ楕円
 export function drawEnemyArt(g, id, t, ws, color) {

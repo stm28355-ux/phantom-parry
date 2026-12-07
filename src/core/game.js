@@ -149,6 +149,7 @@ export function startSortie(g, questId, { eliteOnly = false } = {}) {
   const battles = eliteOnly && g.quests[questId]?.cleared ? all.slice(-1) : all.slice();
   const maxHp = playerFor(g).hp;
   return {
+    winHeal: mods(g).tune.winHeal || 0, // 雑魚の後の回復に足す割合（アクセサリー）
     questId,
     regionId: f.region.id,
     battles,
@@ -189,7 +190,7 @@ export function afterBattle(s, { result, hpLeft, stats, ms }) {
     return 'clear';
   }
   // 雑魚の後に最大の3割回復
-  s.hp = Math.min(s.maxHp, hpLeft + Math.round(s.maxHp * 0.3));
+  s.hp = Math.min(s.maxHp, hpLeft + Math.round(s.maxHp * (0.3 + (s.winHeal || 0))));
   s.hpBefore = s.hp;
   return 'next';
 }

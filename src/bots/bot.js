@@ -54,7 +54,8 @@ export function makeBot(profile, seed = 1) {
     if (P.lapse && rng() < P.lapse) return; // 読み違え
     const K = KIND[h.kind];
     const known = P.knows || st.seen.has(art.id);
-    const earliest = known ? now : Math.max(now, h.launch + P.react);
+    let earliest = known ? now : Math.max(now, h.launch + P.react);
+    if (art.blizzard && !['slam', 'wave', 'lowgrab'].includes(h.kind)) earliest = Math.max(earliest, h.T - (h.T - h.launch - (h.pause?.ms || 0)) * 0.45 + 150);
     const lanes = h.lanes;
     const others = st.turn.arts.flatMap((a) => a.hits).filter((x) => x !== h && !x.outcome && x.lanes && Math.abs(x.T - h.T) < 450);
     const cur = futureLane(st);

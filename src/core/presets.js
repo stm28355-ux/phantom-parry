@@ -9,6 +9,7 @@ import { ENEMIES } from '../data/enemies.js';
 
 const R1 = ['r1q1', 'r1q2', 'r1q3', 'r1q4', 'r1q5'];
 const R2 = [...R1, 'r2q1', 'r2q2', 'r2q3', 'r2q4', 'r2q5'];
+const R3 = [...R2, 'r3q1', 'r3q2', 'r3q3', 'r3q4', 'r3q5'];
 export const PRESETS = {
   start: { name: 'はじめから', clear: [] },
   r1mid: { name: '地域1 の途中（依頼2つクリア）', clear: ['r1q1', 'r1q2'] },
@@ -18,7 +19,10 @@ export const PRESETS = {
   r2clear: { name: '地域2 クリア', clear: R2, forge: [['blade', 2], ['blade', 3], ['lance', 2]] },
   r3: { name: '地域3 の始め（地域2 クリア）', clear: R2, forge: [['blade', 3], ['lance', 2]] },
   r3boss: { name: '地域3 のボスの前（依頼4つクリア）', clear: [...R2, 'r3q1', 'r3q2', 'r3q3', 'r3q4'], forge: [['blade', 3], ['lance', 2]] },
-  r3clear: { name: '地域3 クリア', clear: [...R2, 'r3q1', 'r3q2', 'r3q3', 'r3q4', 'r3q5'], forge: [['blade', 4], ['lance', 3], ['wand', 2]] },
+  r3clear: { name: '地域3 クリア', clear: R3, forge: [['blade', 4], ['lance', 3], ['wand', 2]] },
+  r4: { name: '地域4 の始め（地域3 クリア）', clear: R3 },
+  r4boss: { name: '地域4 のボスの前（依頼4つクリア）', clear: [...R3, 'r4q1', 'r4q2', 'r4q3', 'r4q4'] },
+  r4clear: { name: '地域4 クリア', clear: [...R3, 'r4q1', 'r4q2', 'r4q3', 'r4q4', 'r4q5'] },
 };
 
 function artsOf(eid) {
@@ -28,7 +32,7 @@ function artsOf(eid) {
 }
 
 // 依頼の間の支度（ボットの通しとテストモード）：鍛える（★ stars）→ 作る → 付ける → スキル
-const ACC_PICK = ['moondrop', 'bell', 'anchor', 'collar', 'shell_ear', 'lantern', 'chime_pendant', 'pendulum', 'hourglass'];
+const ACC_PICK = ['moondrop', 'bell', 'anchor', 'collar', 'shell_ear', 'lantern', 'chime_pendant', 'pendulum', 'hourglass', 'frost_ring', 'aurora_brooch', 'hearth'];
 export function autoPrepare(g, stars) {
   for (const w of WEAPON_ORDER) {
     if (!g.weapons[w] || !g.equip.weapons.includes(w)) continue;

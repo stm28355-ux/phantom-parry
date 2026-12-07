@@ -1,7 +1,7 @@
 // 戦いの絵（canvas）。後ろからの眺め：3列が奥（敵）から手前（自分）へ流れる。
 // 絵は試作の仮。④絵 で見本を2方向出してから描き直す。色と形で種類が分かるように（文字を読まなくても）。
 
-import { laneAt, omen } from '../core/battle.js';
+import { laneAt, omen, hitZ, BLIZZARD_Z } from '../core/battle.js';
 import { WEAPONS, rangeMul } from '../data/weapons.js';
 import { drawEnemyArt } from './enemy-art.js';
 
@@ -537,6 +537,17 @@ export function drawOmen(g, st, t) {
       g.fill();
       g.restore();
     }
+    if (c.blizzard && c.face !== 'veil') {
+      // 吹雪：奥が見えない
+      g.save();
+      g.translate(x + 17, y + 15);
+      g.fillStyle = 'rgba(20,40,70,0.92)';
+      g.beginPath();
+      g.arc(0, 0, 14, 0, Math.PI * 2);
+      g.fill();
+      snowflake(g, 0, 0, 9, '#e8f6ff');
+      g.restore();
+    }
     if (c.chime && c.face !== 'veil') {
       // 時の鐘：このアーツの後に チク・タク・ゴーン（3拍目にスラム）
       g.save();
@@ -554,6 +565,27 @@ export function drawOmen(g, st, t) {
     }
   });
   g.textAlign = 'left';
+}
+
+// 雪の結晶の印
+export function snowflake(g, x, y, r, c) {
+  g.save();
+  g.translate(x, y);
+  g.strokeStyle = c;
+  g.lineWidth = Math.max(1.5, r * 0.2);
+  g.lineCap = 'round';
+  for (let i = 0; i < 6; i++) {
+    g.rotate(Math.PI / 3);
+    g.beginPath();
+    g.moveTo(0, 0);
+    g.lineTo(0, -r);
+    g.moveTo(0, -r * 0.6);
+    g.lineTo(-r * 0.28, -r * 0.85);
+    g.moveTo(0, -r * 0.6);
+    g.lineTo(r * 0.28, -r * 0.85);
+    g.stroke();
+  }
+  g.restore();
 }
 
 // 鐘の印
@@ -725,17 +757,22 @@ export function drawAttacks(g, st, t, part = 'all') {
   const tr = st.turn;
   if (!tr?.arts || tr.kind !== 'enemy') return;
   const list = [];
-  for (const a of tr.arts)
+  let snow = 0; // 吹雪の濃さ
+  for (const a of tr.arts) {
+    if (a.blizzard && t >= a.start - 200 && t <= a.last + 200) snow = Math.max(snow, Math.min(1, (t - a.start + 200) / 400, (a.last + 200 - t) / 300));
     for (const h of a.hits) {
       if (t < h.launch || t > h.T + 320) continue;
+      if (a.blizzard && t < h.T && hitZ(h, t) > BLIZZARD_Z) continue; // 雪の向こう
       list.push(h);
     }
+  }
+  if (snow > 0 && part !== 'shapes') drawBlizzard(g, t, snow);
   // 床の印（どの列に来るか）
   if (part !== 'shapes') for (const h of list) {
     if (h.outcome || t > h.T) continue;
     const { lanes, tracking } = hitLanes(st, h, t);
-    const prog = (t - h.launch) / (h.T - h.launch);
-    const z = 1 - prog;
+    const z = hitZ(h, t);
+    const prog = 1 - z;
     const col = KUI[h.kind].color;
     g.save();
     g.globalAlpha = (tracking ? 0.08 : 0.1) + 0.2 * prog;
@@ -761,7 +798,7 @@ export function drawAttacks(g, st, t, part = 'all') {
   for (let i = list.length - 1; i >= 0; i--) {
     const h = list[i];
     const { lanes, tracking } = hitLanes(st, h, t);
-    let z = 1 - (t - h.launch) / (h.T - h.launch);
+    let z = hitZ(h, t);
     let alpha = 1;
     if (t > h.T) {
       if (h.outcome === 'parry') {
@@ -777,6 +814,40 @@ export function drawAttacks(g, st, t, part = 'all') {
     drawHitShape(g, h.kind, lanes, z, t, tracking);
     g.restore();
   }
+}
+
+// 吹雪：列の奥の半分を雪の幕でおおう（k＝濃さ）
+function drawBlizzard(g, t, k) {
+  const zb = BLIZZARD_Z;
+  const yb = proj(0, zb).y;
+  g.save();
+  const gr = g.createLinearGradient(0, HZ - 40, 0, yb + 30);
+  gr.addColorStop(0, `rgba(235,245,255,${0.0 * k})`);
+  gr.addColorStop(0.15, `rgba(235,245,255,${0.9 * k})`);
+  gr.addColorStop(0.8, `rgba(220,236,255,${0.85 * k})`);
+  gr.addColorStop(1, 'rgba(220,236,255,0)');
+  g.fillStyle = gr;
+  const a = proj(-1.7, 1.02);
+  const b = proj(1.7, 1.02);
+  const c = proj(1.7, zb - 0.06);
+  const d = proj(-1.7, zb - 0.06);
+  g.beginPath();
+  g.moveTo(a.x, a.y - 40);
+  g.lineTo(b.x, b.y - 40);
+  g.lineTo(c.x, c.y + 30);
+  g.lineTo(d.x, d.y + 30);
+  g.closePath();
+  g.fill();
+  // 舞う雪
+  g.fillStyle = `rgba(255,255,255,${0.9 * k})`;
+  for (let i = 0; i < 70; i++) {
+    const x = (i * 157 + t * (0.12 + (i % 5) * 0.03)) % 1280;
+    const y = HZ - 60 + ((i * 89 + t * (0.05 + (i % 3) * 0.02)) % (yb - HZ + 120));
+    g.beginPath();
+    g.arc(x, y, 1.5 + (i % 3), 0, Math.PI * 2);
+    g.fill();
+  }
+  g.restore();
 }
 
 function drawHitShape(g, kind, lanes, z, t, tracking) {

@@ -308,6 +308,8 @@ export function planChain(st, t0, commit) {
     const sway = e.def.sway && rot % e.def.sway.every === e.def.sway.every - 1 ? (Math.floor(rot / e.def.sway.every) % 2 ? 1 : -1) : 0;
     // 時の鐘：決まった番目のアーツの後、最後の当たりから チク・タク・ゴーン の3拍目にスラムが落ちる
     const chime = !!e.def.chime && rot % e.def.chime.every === e.def.chime.every - 1;
+    // 吹雪：決まった番目のアーツは、列の奥の半分が雪で見えない（近くに来るまで、どの列か分からない）
+    const blizzard = !!e.def.blizzard && rot % e.def.blizzard.every === e.def.blizzard.every - 1;
     rot++;
     const A = ARTS[entry.art];
     const windup = entry.windup ?? A.windup;
@@ -319,7 +321,8 @@ export function planChain(st, t0, commit) {
       side: h.side,
       pow: h.pow ?? 1,
       launch: release + h.at,
-      T: release + h.at + travel,
+      T: release + h.at + travel + (h.pause?.ms || 0),
+      pause: h.pause || null, // フェイント：途中（at＝道のりの割合）で ms だけ止まる
       lanes: Array.isArray(h.lanes) ? h.lanes.slice() : h.lanes === 'all' ? [0, 1, 2] : null,
       outcome: null,
     }));
@@ -339,6 +342,7 @@ export function planChain(st, t0, commit) {
       sleep,
       sway,
       chime,
+      blizzard,
       swayAt: sway ? release - 450 : null,
       start: cursor,
       windup,
@@ -672,6 +676,18 @@ export function readCount(st) {
   return Math.max(1, st.player.read - (RANK_READ[st.enemy.def.rank] ?? 0));
 }
 
+// 攻撃が今どこにいるか：1＝奥（放った所）・0＝足元。フェイントは途中で止まる
+export function hitZ(h, t) {
+  if (!h.pause) return 1 - (t - h.launch) / (h.T - h.launch);
+  const travel = h.T - h.launch - h.pause.ms;
+  const stopAt = h.launch + travel * h.pause.at;
+  if (t < stopAt) return 1 - (t - h.launch) / travel;
+  if (t < stopAt + h.pause.ms) return 1 - h.pause.at;
+  return (h.T - t) / travel;
+}
+// 吹雪で見えない奥の割合（z がこれより大きい攻撃は見えない）
+export const BLIZZARD_Z = 0.45;
+
 export function omen(st) {
   let arts;
   if (st.turn?.kind === 'enemy') arts = st.turn.arts.filter((a) => !a.done);
@@ -684,6 +700,7 @@ export function omen(st) {
     kinds: a.kinds || [a.kind],
     sway: a.sway || 0,
     chime: !!a.chime,
+    blizzard: !!a.blizzard,
     face: i >= read ? 'veil' : a.sleep && !(st.turn?.kind === 'enemy' && st.t >= a.start) ? 'sleep' : st.seen.has(a.id) ? 'known' : 'unknown',
     gap: a.gapFrom != null,
     now: st.turn?.kind === 'enemy' && st.t >= a.start,
