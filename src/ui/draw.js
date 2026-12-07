@@ -3,6 +3,7 @@
 
 import { laneAt, omen, hitZ, BLIZZARD_Z, liveArts, specLanes, mirrorAt, MIRROR_TAIL } from '../core/battle.js';
 import { WEAPONS, rangeMul, branchOf } from '../data/weapons.js';
+import { drawScenery, drawSide } from './region-bg.js';
 import { drawEnemyArt } from './enemy-art.js';
 
 export const W = 1280;
@@ -73,50 +74,20 @@ function noGlow(g) {
 }
 
 // ── 背景・床 ──
-export function drawBackground(g, t, travel = 1200) {
-  const sky = g.createLinearGradient(0, 0, 0, HZ);
-  sky.addColorStop(0, '#0b0920');
-  sky.addColorStop(0.6, '#1d1442');
-  sky.addColorStop(1, '#3b2468');
-  g.fillStyle = sky;
-  g.fillRect(0, 0, W, HZ + 2);
-  for (const s of STARS) {
-    g.globalAlpha = 0.35 + 0.35 * Math.sin(t / 700 + s.p);
-    g.fillStyle = '#e9e4ff';
-    g.fillRect(s.x, s.y, s.s, s.s);
-  }
-  g.globalAlpha = 1;
-  // 月
-  const mg = g.createRadialGradient(1090, 92, 10, 1090, 92, 120);
-  mg.addColorStop(0, 'rgba(255,240,200,0.35)');
-  mg.addColorStop(1, 'rgba(255,240,200,0)');
-  g.fillStyle = mg;
-  g.fillRect(960, 0, 260, 230);
-  g.fillStyle = '#f3e6c4';
-  g.beginPath();
-  g.arc(1090, 92, 40, 0, Math.PI * 2);
-  g.fill();
-  g.fillStyle = '#1d1442';
-  g.beginPath();
-  g.arc(1106, 82, 36, 0, Math.PI * 2);
-  g.fill();
-  // 遠くの夢の丘
-  g.fillStyle = '#2a1b55';
-  for (const [x, w, h] of [[120, 260, 60], [360, 220, 40], [900, 300, 55], [1180, 240, 70]]) {
-    g.beginPath();
-    g.ellipse(x, HZ + 4, w / 2, h, 0, Math.PI, 0);
-    g.fill();
-  }
+export function drawBackground(g, t, travel = 1200, region = 1) {
+  // 空と遠景は地域ごと（region-bg.js）
+  const L = drawScenery(g, t, region, STARS);
   // 床
   const a = proj(-1.5, 1);
   const b = proj(1.5, 1);
   const c = proj(1.5, -0.22);
   const d = proj(-1.5, -0.22);
   const fl = g.createLinearGradient(0, HZ, 0, H);
-  fl.addColorStop(0, '#20134a');
-  fl.addColorStop(1, '#3a2470');
-  g.fillStyle = '#120b2c';
+  fl.addColorStop(0, L.f0);
+  fl.addColorStop(1, L.f1);
+  g.fillStyle = L.side;
   g.fillRect(0, HZ, W, H - HZ);
+  drawSide(g, t, region);
   g.fillStyle = fl;
   g.beginPath();
   g.moveTo(a.x, a.y);
@@ -131,7 +102,7 @@ export function drawBackground(g, t, travel = 1200) {
     const z = ((((i / 6 - t / travel) % 1) + 1) % 1);
     const l = proj(-1.5, z);
     const r = proj(1.5, z);
-    g.strokeStyle = `rgba(190,170,255,${0.05 + 0.18 * (1 - z)})`;
+    g.strokeStyle = `rgba(${L.line},${0.05 + 0.18 * (1 - z)})`;
     g.beginPath();
     g.moveTo(l.x, l.y);
     g.lineTo(r.x, r.y);
@@ -141,7 +112,7 @@ export function drawBackground(g, t, travel = 1200) {
   for (const u of [-1.5, -0.5, 0.5, 1.5]) {
     const p = proj(u, 1);
     const q = proj(u, -0.22);
-    g.strokeStyle = Math.abs(u) > 1 ? 'rgba(200,180,255,0.55)' : 'rgba(200,180,255,0.28)';
+    g.strokeStyle = `rgba(${L.line},${Math.abs(u) > 1 ? 0.55 : 0.28})`;
     g.lineWidth = Math.abs(u) > 1 ? 3 : 2;
     g.beginPath();
     g.moveTo(p.x, p.y);
@@ -1862,7 +1833,7 @@ export function drawBattle(g, st, t, V, opts = {}) {
     const m = V.shake.mag * ((V.shake.until - t) / V.shake.dur);
     g.translate(Math.sin(t * 0.9) * m, Math.cos(t * 1.3) * m);
   }
-  drawBackground(g, t, st.tune.travel[st.enemy.distance]);
+  drawBackground(g, t, st.tune.travel[st.enemy.distance], st.enemy.def.region || 1);
   drawAttacks(g, st, t, 'floor');
   drawEnemy(g, st, t, V);
   drawShots(g, t, V);
