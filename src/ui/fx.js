@@ -232,7 +232,7 @@ const KINDS = {
   // パリィ：前でぶつかる水色の光、弧が左右に開き、星が上へ散る
   parry: {
     dur: () => 520,
-    layer: { front: 1 },
+    layer: { back: 1 }, // 次の当たりの形を隠さないよう、攻撃の形より先に描く
     draw(g, f, p) {
       const x = f.x;
       const y = f.y;

@@ -253,3 +253,24 @@ legend { padding: 0 8px; font-weight: 800; color: #ffe9a8; }
 .region-tabs i b { right: 2px; }
 .card h3:has(.edot)::before { content: none; }
 #log-menu { gap: 8px; } #log-menu button.sub { padding: 6px 16px; }
+/* 確かめ 0.27.0 の直し：拠点の札と装備の説明を札の高さに収める（キーでは中を流せないため）、拠点のメニューを収める、派生の表の折り返し */
+#base-status h3 { margin: 8px 0 4px; font-size: 17px; }
+#base-status .st { margin: 8px 0 2px; gap: 8px; }
+#base-status .st span { padding: 5px 10px; }
+#base-status .st b { font-size: 19px; }
+#base-status .lv b { font-size: 26px; }
+#base-status .weapons li { padding: 3px 4px; }
+#base-status .sp { margin: 6px 0 0; }
+#base-status .reward { gap: 6px; }
+#base-status .reward .chip { padding: 4px 10px; font-size: 14px; }
+.mat-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.mat-chips .chip { padding: 3px 10px; font-size: 13px; }
+.mat-chips .chip b { margin-left: 6px; color: #fff; }
+#base-menu button { padding-top: 11px; padding-bottom: 11px; }
+#equip-detail h3 { margin: 4px 0 4px; }
+#equip-detail h4 { margin: 8px 0 3px; }
+#equip-detail .techs li { padding: 3px 6px; }
+#equip-detail .techs.der li { padding: 2px 6px; }
+.techs.der li > span, .techs li small { word-break: keep-all; }
+#equip-detail .story.fine { margin-top: 6px; font-size: 13px; line-height: 1.45; color: #cfc4ff; }
+#equip-detail .reward { gap: 5px; } #equip-detail .reward .chip { font-size: 13px; padding: 3px 9px; }

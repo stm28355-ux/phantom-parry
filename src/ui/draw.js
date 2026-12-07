@@ -4,7 +4,7 @@
 import { laneAt, omen, hitZ, BLIZZARD_Z, liveArts, specLanes, mirrorAt, MIRROR_TAIL } from '../core/battle.js';
 import { WEAPONS, rangeMul, branchOf } from '../data/weapons.js';
 import { drawScenery, drawSide } from './region-bg.js';
-import { drawEnemyArt } from './enemy-art.js';
+import { drawEnemyArt, artHeight } from './enemy-art.js';
 import { poseOf, drawDrifter, tintLayer } from './player-art.js';
 import { drawFx } from './fx.js';
 
@@ -292,9 +292,14 @@ export function drawEnemy(g, st, t, V) {
   const ws = windupState(st, t);
   let sc = 1;
   let dy = 0;
+  const room = (HZ - 8 - 146) / artHeight(V.enemyId || e.id || '');
   if (ws?.phase === 'windup') {
     sc = 1 + 0.07 * ws.k;
     dy = -10 * ws.k;
+    if (room < 1.12) {
+      sc = Math.max(1, Math.min(sc, room));
+      dy = 0;
+    }
   } else if (ws?.phase === 'release') {
     sc = 1.12 - 0.12 * ws.k;
     dy = 6 * (1 - ws.k);
@@ -928,7 +933,9 @@ export function drawAttacks(g, st, t, part = 'all') {
 // 鏡：左右が逆の間、画面の両端が銀に光り、自分の上に「◀D A▶」
 export function drawMirrorCue(g, st, t, V) {
   const tr = st.turn;
-  if (tr?.kind !== 'enemy') return;
+  if (tr?.kind !== 'enemy' || st.result) return;
+  const bn = V.banner;
+  const bannerOn = bn && t >= bn.t0 && t < bn.t0 + bn.dur;
   let k = 0;
   for (const a of tr.arts) {
     if (!a.mirror) continue;
@@ -954,7 +961,7 @@ export function drawMirrorCue(g, st, t, V) {
     }
   }
   // 自分の上：D で左・A で右（逆）
-  const y = 372;
+  const y = bannerOn ? 326 : 372; // 番の帯（y 352〜416）が出ている間は、帯の上へ
   const cx = V.px;
   g.globalAlpha = k;
   glow(g, '#e6e0ff', on ? 16 : 6);
@@ -1511,7 +1518,7 @@ function star(g, x, y, r, c) {
 
 export function drawLeftHud(g, st, t) {
   const p = st.player;
-  g.fillStyle = 'rgba(10,6,26,0.72)';
+  g.fillStyle = 'rgba(10,6,26,0.88)';
   rr(g, 16, 560, 292, 146, 12);
   g.fill();
   g.strokeStyle = 'rgba(190,170,255,0.3)';
@@ -1564,14 +1571,14 @@ export function drawRightHud(g, st, t) {
   const tr = st.turn;
   const x0 = 936;
   const y0 = 500;
-  g.fillStyle = 'rgba(10,6,26,0.72)';
+  g.fillStyle = 'rgba(10,6,26,0.88)';
   rr(g, x0, y0, 330, 206, 12);
   g.fill();
   g.strokeStyle = 'rgba(190,170,255,0.3)';
   g.lineWidth = 2;
   g.stroke();
-  const mine = tr?.kind === 'player';
-  const gapArt = tr?.kind === 'enemy' ? tr.arts.find((a) => a.gapFrom != null && t >= a.gapFrom && t <= a.gapTo && !a.cut) : null;
+  const mine = tr?.kind === 'player' && !st.result;
+  const gapArt = tr?.kind === 'enemy' && !st.result ? tr.arts.find((a) => a.gapFrom != null && t >= a.gapFrom && t <= a.gapTo && !a.cut) : null;
   g.font = font(17, 800);
   if (mine) {
     g.fillStyle = '#ffe9a8';
@@ -1594,7 +1601,7 @@ export function drawRightHud(g, st, t) {
     g.fillRect(x0 + 150, y0 + 18, 160, 6);
     g.fillStyle = '#ffd166';
     g.fillRect(x0 + 150, y0 + 18, 160 * Math.max(0, k), 6);
-  } else {
+  } else if (!st.result) {
     g.fillStyle = '#ff9fb0';
     g.fillText(tr?.kind === 'stagger' ? 'ブレイク！' : '敵の番', x0 + 16, y0 + 28);
   }
@@ -1852,7 +1859,7 @@ export function drawVignette(g) {
 // ギャップ：カットインできる間を、自分の上でも知らせる
 export function drawGapCue(g, st, t, V) {
   const tr = st.turn;
-  if (tr?.kind !== 'enemy') return;
+  if (tr?.kind !== 'enemy' || st.result) return;
   const a = tr.arts.find((x) => x.gapFrom != null && t >= x.gapFrom && t <= x.gapTo && !x.cut);
   if (!a) return;
   const k = (t - a.gapFrom) / (a.gapTo - a.gapFrom);
@@ -1881,13 +1888,13 @@ export function drawBattle(g, st, t, V, opts = {}) {
   }
   drawBackground(g, t, st.tune.travel[st.enemy.distance], st.enemy.def.region || 1);
   drawFx(g, t, V, 'dim');
-  drawAttacks(g, st, t, 'floor');
+  if (!st.result) drawAttacks(g, st, t, 'floor');
   drawEnemy(g, st, t, V);
   drawFx(g, t, V, 'enemy');
   drawShots(g, t, V);
   drawFx(g, t, V, 'back');
   drawPlayer(g, st, t, V, opts.guarding);
-  drawAttacks(g, st, t, 'shapes');
+  if (!st.result) drawAttacks(g, st, t, 'shapes');
   drawFx(g, t, V, 'front');
   drawLinkRing(g, st, t, V);
   drawGapCue(g, st, t, V);

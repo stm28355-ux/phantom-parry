@@ -23,7 +23,8 @@ import { loadSettings, saveSettings, battleTune, DEFAULTS, SPEEDS } from './sett
 import { initAudio, setVolume, sfx, audioNow, suspendAudio, resumeAudio } from './sound.js';
 import { drawBattle, drawBackground, drawVignette, newView, laneX, OUT_UI, W, H, font, KUI, HOW_TEXT } from './draw.js';
 import { VERSION } from '../version.js';
-import { pushFx } from './fx.js';
+import { pushFx, drawFx } from './fx.js';
+import { drawEnemyArt } from './enemy-art.js';
 
 const LAG = 20;
 const S = loadSettings();
@@ -64,7 +65,13 @@ function show(name) {
   }
   if (name === 'settings') syncSettings();
   if (name === 'base') renderBase();
-  if (name === 'board') renderBoard();
+  if (name === 'board') {
+    const cur = boardRegions().find((r) => r.id === boardRegion);
+    const left = (r) => r?.quests.some((q) => questOpen(G, q.id) && !G.quests[q.id]?.cleared);
+    if (!left(cur) && left(boardRegions().find((r) => r.id === defaultBoardRegion()))) boardRegion = defaultBoardRegion();
+    renderBoard();
+  }
+  if ((name === 'base' || name === 'title') && !warmed) setTimeout(warmBattle, 800);
   if (name === 'forge') renderForge();
   if (name === 'skills') renderSkills();
   if (name === 'log') renderLog();
@@ -73,6 +80,68 @@ function show(name) {
 function focusFirst(menu) {
   const b = menu.querySelector('button');
   if (b) b.focus();
+}
+
+// 戦いの絵の下ごしらえ（初めて描く時の止まりを、メニューにいる間に済ませる）。少しずつ、間をあけて
+let warmed = false;
+function warmBattle() {
+  if (warmed) return;
+  warmed = true;
+  const c = document.createElement('canvas');
+  c.width = W;
+  c.height = H;
+  const wg = c.getContext('2d');
+  const steps = [];
+  let st = null;
+  let V = null;
+  steps.push(() => {
+    st = createBattle({ enemy: 'dummy', tune: battleTune(S), seen: Object.keys(ARTS), player: G ? playerFor(G) : undefined });
+    V = newView();
+    V.enemyId = 'dummy';
+  });
+  for (let k = 0; k < 6; k++) {
+    steps.push(() => {
+      for (let t = k * 1500; t < (k + 1) * 1500; t += 150) {
+        advance(st, t, []);
+        drawBattle(wg, st, t, V, { training: true, guarding: k % 2 === 1 });
+      }
+    });
+  }
+  steps.push(() => {
+    const t0 = st.t;
+    const w = st.player.weapons;
+    for (const kind of ['impact', 'counter', 'link', 'just', 'parry', 'guard', 'hurt', 'brk', 'cut', 'finale', 'win']) pushFx(V, kind === 'counter' ? 'impact' : kind, t0, { w: kind === 'counter' ? 'counter' : w[0], big: true, x: 640, y: 500, ang: 0.3, sw: false });
+    for (const k of [0.1, 0.4, 0.8]) for (const layer of ['dim', 'enemy', 'back', 'front', 'over']) drawFx(wg, t0 + 400 * k, V, layer);
+    V.fx = [];
+  });
+  const ids = Object.keys(ENEMIES);
+  for (let i = 0; i < ids.length; i += 8) {
+    steps.push(() => {
+      for (const id of ids.slice(i, i + 8)) {
+        wg.save();
+        wg.translate(640, 400);
+        try {
+          drawEnemyArt(wg, id, 1000, null, ENEMIES[id].color);
+        } catch {
+          /* 絵のない敵 */
+        }
+        wg.restore();
+      }
+    });
+  }
+  for (const r of REGIONS) steps.push(() => drawBackground(wg, 0, 1200, r.id));
+  const run = () => {
+    const f = steps.shift();
+    if (!f) return;
+    try {
+      f();
+    } catch {
+      steps.length = 0; // 下ごしらえが失敗しても遊べる
+      return;
+    }
+    setTimeout(run, 40);
+  };
+  run();
 }
 
 // ── 戦い ──
@@ -371,6 +440,7 @@ function handleEvents(bt) {
         shake(ev.t, 12, 300);
         break;
       case 'finale':
+        B.usedTech = true;
         sfx.finale();
         pushFx(V, 'finale', ev.t, { x: V.px });
         V.banner = { text: 'フィナーレ', color: '#ffd166', t0: ev.t, dur: 1100 };
@@ -463,7 +533,7 @@ function frame(now) {
   V.px += (target - V.px) * (1 - Math.exp(-dt / 26));
   V.ptx = target;
   const sp = shadowPlayer(bt);
-  const guarding = sp.guard && !airAt(sp, bt);
+  const guarding = sp.guard && !airAt(sp, bt) && !st.result;
   V.skip = B.skip;
   // 船の揺れ：溜めの始めから傾き、流れたあと戻る
   let tilt = 0;
@@ -1021,7 +1091,7 @@ function renderBase() {
     <h3>武器</h3><ul class="weapons">${weapons}</ul>
     ${G.equip.armor || G.equip.acc.length ? `<h3>防具・アクセサリー</h3><div class="reward">${[G.equip.armor && ARMOR[G.equip.armor].name, ...G.equip.acc.map((a) => ACCS[a].name)].filter(Boolean).map((n) => `<span class="chip">${n}</span>`).join('')}</div>` : ''}
     <h3>記録</h3><div class="st rec"><span>プレイ時間<b>${fmtTime(G.stats.playMs)}</b></span><span>勝った戦い<b>${G.stats.wins}</b></span><span>ジャストステップ<b>${G.stats.just}</b></span><span>パリィ<b>${G.stats.parry}</b></span><span>ブレイク<b>${G.stats.breaks}</b></span><span>最大コンボ<b>${G.stats.maxCombo}</b></span></div>
-    <h3>素材</h3><ul class="mats">${mats.length ? mats.map(([id, n]) => `<li>${matName(id)}<b>×${n}</b></li>`).join('') : '<li class="dim">まだない（依頼で集める）</li>'}</ul>`;
+    <h3>素材</h3>${mats.length ? `<div class="mat-chips">${mats.map(([id, n]) => `<span class="chip">${matName(id)}<b>×${n}</b></span>`).join('')}</div>` : '<p class="dim">まだない（依頼で集める）</p>'}`;
   focusFirst($('base-menu'));
 }
 // クエストボード：地域ごとのタブ（A・D）。始めは、まだクリアしていない依頼がある一番先の地域
@@ -1500,8 +1570,7 @@ function renderEquipDetail(w) {
     <p class="story">おすすめの道：${route}</p>
     ${tr7 ? `<p class="story ${x.tier >= TRAIT_TIER ? '' : 'dim'}">特性「${tr7.name}」${x.tier >= TRAIT_TIER ? '' : '（段7 で付く）'}：${tr7.text}</p>` : ''}
     <h4>カットイン<small>敵の番のギャップで。ブレイクが大きい（ブレイクで敵の番が止まる）</small></h4><div class="reward">${W.cut.map((c) => `<span class="chip">${c.name} TP${Math.round(c.tp * (1 + (playerFor(G).tuneAdd.cutTpMul || 0)))}・×${c.pow}・ブレイク${c.brk}${c.heal ? `・回復${Math.round(c.heal * 100)}%` : ''}</span>`).join('')}</div>
-    <p class="story">技とカットインの倍率はアタックに掛かる（ほかに段・★・コンボ・距離）。</p>
-    <p class="story">フィナーレ（Space、TP 100）はどの武器でも同じ：×${FINALE.pow[0]}・ブレイク${FINALE.brk}。強さは武器1 の段と★で上がり、距離では下がらない（パリィのカウンターも同じ）</p>`;
+    <p class="story fine">技とカットインの倍率はアタックに掛かる（ほかに段・★・コンボ・距離）。フィナーレ（Space、TP 100）はどの武器も ×${FINALE.pow[0]}・ブレイク${FINALE.brk}で、武器1 の段と★で上がり、距離では下がらない（パリィのカウンターも同じ）</p>`;
 }
 $('equip-tabs').addEventListener('click', (e) => {
   const t = e.target.closest('[data-t]');
