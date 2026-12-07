@@ -127,37 +127,111 @@ function cards(g, h, t) {
 }
 
 function anvil(g, V, t) {
-  // 3列の金床（手前の線）
+  // 3列の金床（手前の線）。いまの列は金に光る
+  const cur = Math.round((V.hx - laneX(0)) / (laneX(1) - laneX(0)));
   for (let l = 0; l < 3; l++) {
-    const a = proj(l - 1.5 + 0.06, 0);
-    const b = proj(l - 0.5 - 0.06, 0);
-    const on = Math.round((V.hx - laneX(0)) / (laneX(1) - laneX(0))) === l;
-    g.fillStyle = on ? 'rgba(255,209,102,0.25)' : 'rgba(255,255,255,0.06)';
-    g.fillRect(a.x, FY - 10, b.x - a.x, 20);
-    g.fillStyle = on ? '#ffd166' : 'rgba(255,255,255,0.25)';
-    g.fillRect(a.x, FY - 2, b.x - a.x, 4);
+    const x = proj(l - 1, 0).x;
+    const y0 = FY - 8;
+    const on = cur === l;
+    g.save();
+    // 影
+    g.fillStyle = 'rgba(0,0,0,0.35)';
+    g.beginPath();
+    g.ellipse(x, y0 + 74, 70, 10, 0, 0, Math.PI * 2);
+    g.fill();
+    // 胴と足
+    const bg = g.createLinearGradient(0, y0, 0, y0 + 74);
+    bg.addColorStop(0, '#4c5062');
+    bg.addColorStop(1, '#1e1f2a');
+    g.fillStyle = bg;
+    g.beginPath();
+    g.moveTo(x - 42, y0 + 14);
+    g.quadraticCurveTo(x - 20, y0 + 30, x - 24, y0 + 46);
+    g.quadraticCurveTo(x - 30, y0 + 62, x - 58, y0 + 70);
+    g.lineTo(x + 58, y0 + 70);
+    g.quadraticCurveTo(x + 30, y0 + 62, x + 24, y0 + 46);
+    g.quadraticCurveTo(x + 20, y0 + 30, x + 42, y0 + 14);
+    g.closePath();
+    g.fill();
+    // 上の面と角（つの）
+    const fg = g.createLinearGradient(0, y0 - 6, 0, y0 + 16);
+    fg.addColorStop(0, on ? '#ffe9a8' : '#a4aabd');
+    fg.addColorStop(0.35, on ? '#d9a441' : '#6a7084');
+    fg.addColorStop(1, '#3a3d4c');
+    g.fillStyle = fg;
+    if (on) {
+      g.shadowColor = '#ffd166';
+      g.shadowBlur = 18;
+    }
+    g.beginPath();
+    g.moveTo(x - 64, y0 - 4);
+    g.lineTo(x + 66, y0 - 4);
+    g.lineTo(x + 66, y0 + 14);
+    g.lineTo(x - 50, y0 + 14);
+    g.quadraticCurveTo(x - 76, y0 + 12, x - 98, y0 + 2);
+    g.quadraticCurveTo(x - 82, y0 - 4, x - 64, y0 - 4);
+    g.closePath();
+    g.fill();
+    g.shadowBlur = 0;
+    g.fillStyle = on ? 'rgba(255,250,220,0.9)' : 'rgba(220,226,240,0.55)';
+    g.fillRect(x - 60, y0 - 4, 124, 2.5);
+    g.restore();
   }
-  // 槌
+  // 槌：木の柄に革の巻き、鉄の頭（打つ面が広い）と金の輪
   const sw = Math.max(0, 1 - (t - V.swing) / 140);
   const x = V.hx;
   const y = FY - 96 + 60 * sw;
   g.save();
-  g.strokeStyle = '#8a5a34';
-  g.lineWidth = 12;
+  g.lineCap = 'round';
+  const hx0 = x + 40;
+  const hy0 = y - 80 + 20 * sw;
+  g.strokeStyle = '#6a4228';
+  g.lineWidth = 13;
   g.beginPath();
-  g.moveTo(x + 40, y - 80 + 20 * sw);
+  g.moveTo(hx0, hy0);
   g.lineTo(x, y);
   g.stroke();
-  const gr = g.createLinearGradient(0, y - 26, 0, y + 26);
-  gr.addColorStop(0, '#e6e9f2');
-  gr.addColorStop(0.5, '#8d93a6');
-  gr.addColorStop(1, '#4a4f60');
+  g.strokeStyle = '#9a6a42';
+  g.lineWidth = 4;
+  g.beginPath();
+  g.moveTo(hx0 - 3, hy0 + 1);
+  g.lineTo(x - 3, y + 1);
+  g.stroke();
+  g.strokeStyle = '#3a2418';
+  g.lineWidth = 3;
+  for (let i = 0; i < 4; i++) {
+    const k = 0.05 + i * 0.07;
+    const px = hx0 + (x - hx0) * k;
+    const py = hy0 + (y - hy0) * k;
+    g.beginPath();
+    g.moveTo(px - 6, py - 3);
+    g.lineTo(px + 6, py + 3);
+    g.stroke();
+  }
+  const gr = g.createLinearGradient(0, y - 28, 0, y + 28);
+  gr.addColorStop(0, '#eef1f8');
+  gr.addColorStop(0.45, '#9298ab');
+  gr.addColorStop(1, '#3e4254');
   g.fillStyle = gr;
-  rr(g, x - 62, y - 26, 124, 52, 10);
+  g.beginPath();
+  g.moveTo(x - 64, y - 28);
+  g.lineTo(x - 52, y - 22);
+  g.lineTo(x + 52, y - 22);
+  g.lineTo(x + 64, y - 28);
+  g.lineTo(x + 64, y + 28);
+  g.lineTo(x + 52, y + 22);
+  g.lineTo(x - 52, y + 22);
+  g.lineTo(x - 64, y + 28);
+  g.closePath();
   g.fill();
   g.strokeStyle = '#1a1830';
   g.lineWidth = 3;
   g.stroke();
+  g.fillStyle = '#d9a441';
+  g.fillRect(x - 9, y - 22, 18, 44);
+  g.fillStyle = 'rgba(255,255,255,0.6)';
+  g.fillRect(x - 60, y - 24, 6, 48);
+  g.fillRect(x + 54, y - 24, 6, 48);
   g.restore();
 }
 
@@ -166,10 +240,10 @@ export function newHammerView() {
 }
 
 export function drawHammer(g, h, t, V, info) {
-  drawBackground(g, t, HAMMER.travel);
+  drawBackground(g, t, HAMMER.travel, 8);
   // 炉の明かり
   const glow = g.createRadialGradient(640, 720, 40, 640, 720, 700);
-  glow.addColorStop(0, 'rgba(255,120,40,0.28)');
+  glow.addColorStop(0, 'rgba(255,120,40,0.18)');
   glow.addColorStop(1, 'rgba(255,120,40,0)');
   g.fillStyle = glow;
   g.fillRect(0, 0, W, 720);

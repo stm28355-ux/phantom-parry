@@ -12,6 +12,7 @@ import { SKILL_TREE } from '../data/skills.js';
 import { recordBattle, pendingScenes, markScene } from '../core/game.js';
 import { SCENES, PEOPLE } from '../data/story.js';
 import { drawPerson, drawSceneBg } from './people-art.js';
+import { drawBaseBg } from './place-art.js';
 import { nextSkill, learnSkill, resetSkills, playerFor, equipWeapon, canCraft, craft, equipArmor, equipAcc } from '../core/game.js';
 import { ARMOR, ACCS } from '../data/gear.js';
 import { createHammer, hammerInput, hammerAdvance, hammerResult } from '../core/hammer.js';
@@ -410,6 +411,7 @@ const fmtTime = (ms) => {
   return m >= 60 ? `${Math.floor(m / 60)}時間${m % 60}分` : `${m}分`;
 };
 
+const BASE_NAMES = { bell: PEOPLE.bell.name, grant: PEOPLE.grant.name, mimi: PEOPLE.mimi.name };
 function frame(now) {
   requestAnimationFrame(frame);
   tickPlay(now);
@@ -418,7 +420,15 @@ function frame(now) {
     frameHammer(now);
     return;
   }
-  if (!B || ['title', 'settings', 'base', 'board', 'forge', 'skills', 'log', 'equip'].includes(screen)) {
+  const inn = ['base', 'board', 'forge', 'skills', 'log', 'equip'].includes(screen) || (screen === 'settings' && settingsFrom === 'base');
+  if (inn) {
+    // 宿の中。上の右のカウンターに3人（選んでいるメニューの人に明かり）
+    const focus = screen === 'base' ? document.activeElement?.dataset?.act : screen === 'settings' ? null : screen;
+    drawBaseBg(g, now, focus, BASE_NAMES);
+    drawVignette(g);
+    return;
+  }
+  if (!B || ['title', 'settings'].includes(screen)) {
     drawBackground(g, now, 1200);
     drawVignette(g);
     return;

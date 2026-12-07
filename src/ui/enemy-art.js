@@ -3161,6 +3161,12 @@ export const ENEMY_ART = {
 const SCALE = { sleepmoth: 0.92, slumberwolf: 0.9, hummingwitch: 0.8, buoyknight: 0.88, ghostcaptain: 0.72, clockknight: 0.88, cuckoohawk: 0.95, timekeeper: 0.62, glacierbear: 0.95, frostdoll: 0.6, twinjester: 0.82, mirrorqueen: 0.52, nocturne: 0.85, eclipse: 0.72, longnight: 0.48, bellnoir: 0.6, phantom: 0.66 };
 const HEIGHT = { dozelamb: 100, hushowl: 134, sleepmoth: 150, pillowcap: 112, slumberwolf: 150, hummingwitch: 175, drowncrab: 90, bubblefish: 140, anchorghost: 130, tideeel: 150, buoyknight: 155, ghostcaptain: 200, gearmouse: 96, tickbat: 140, chimegolem: 118, clockknight: 162, cuckoohawk: 142, timekeeper: 262, frostbunny: 120, snowman: 128, penguin: 104, glacierbear: 142, aurorafox: 106, frostdoll: 250, shardsprite: 130, mirrorcat: 100, candleghost: 160, twinjester: 180, glasslynx: 112, mirrorqueen: 290, dreameater: 110, stardust: 140, nightcap: 150, nocturne: 175, eclipse: 200, longnight: 300, bellnoir: 300, phantom: 240 };
 
+// 絵の見える高さ（縮めた後）。顔の枠や場面に収めるのに使う
+export function artHeight(id) {
+  const base = id.replace(/^d[1-9]_/, '').replace(/_x$/, '');
+  return (HEIGHT[base] || 130) * (SCALE[base] || 1);
+}
+
 // id の絵を描く（足元が原点）。見つからなければ楕円
 export function drawEnemyArt(g, id, t, ws, color) {
   // 裏（ディープ）の深い型：d{深さ}_{元の id}。元の絵に、深い青のもやと沈む泡

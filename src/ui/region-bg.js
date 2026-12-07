@@ -13,6 +13,7 @@ export const REGION_LOOK = {
   5: { sky: ['#120a20', '#28163e', '#3c2458'], f0: '#24143a', f1: '#46285e', side: '#140a22', line: '255,220,160' },
   6: { sky: ['#05030f', '#170d36', '#38195a'], f0: '#140a2e', f1: '#2e1a5a', side: '#08041a', line: '190,170,255' },
   7: { sky: ['#020818', '#0a1a40', '#16306c'], f0: '#0a1838', f1: '#16306a', side: '#040c20', line: '140,200,255' },
+  8: { sky: ['#1a0c10', '#2a1416', '#38191a'], f0: '#2e1814', f1: '#4e2c1e', side: '#180c0a', line: '255,170,110' }, // 鍛冶場（打ち）
 };
 
 function rnd(seed) {
@@ -363,6 +364,179 @@ const STATIC = {
       g.fill();
     }
   },
+  // 鍛冶場（打ちの場面）：れんがの壁、まん中に炉の口（印はここから来る）、左に道具、右に武器の棚
+  8(g, L) {
+    const r = rnd(11);
+    // れんが
+    for (let row = 0; row * 26 < HZ + 60; row++) {
+      const y = row * 26;
+      for (let col = -1; col * 64 < W + 64; col++) {
+        const x = col * 64 + (row % 2) * 32;
+        const v = r();
+        g.fillStyle = v < 0.33 ? '#3a1e1c' : v < 0.66 ? '#42221f' : '#4a2723';
+        g.beginPath();
+        g.roundRect(x + 2, y + 2, 60, 22, 5);
+        g.fill();
+        g.fillStyle = 'rgba(255,170,110,0.06)';
+        g.fillRect(x + 6, y + 4, 50, 3);
+      }
+    }
+    // 上ほど暗く
+    const dk = g.createLinearGradient(0, 0, 0, HZ);
+    dk.addColorStop(0, 'rgba(10,4,8,0.75)');
+    dk.addColorStop(0.6, 'rgba(10,4,8,0.25)');
+    dk.addColorStop(1, 'rgba(10,4,8,0)');
+    g.fillStyle = dk;
+    g.fillRect(0, 0, W, HZ + 60);
+    // 炉の明かりが壁に
+    const lg = g.createRadialGradient(640, HZ - 40, 40, 640, HZ - 40, 620);
+    lg.addColorStop(0, 'rgba(255,140,60,0.35)');
+    lg.addColorStop(1, 'rgba(255,140,60,0)');
+    g.fillStyle = lg;
+    g.fillRect(0, 0, W, HZ + 60);
+    // 煙突
+    g.fillStyle = '#1c1214';
+    g.fillRect(596, 0, 88, 70);
+    g.fillStyle = '#2c1c1c';
+    for (const y of [14, 44]) g.fillRect(590, y, 100, 8);
+    // 炉：石のアーチ
+    g.fillStyle = '#2a1715';
+    g.beginPath();
+    g.moveTo(470, HZ + 6);
+    g.lineTo(470, HZ - 100);
+    g.arc(640, HZ - 100, 170, Math.PI, 0);
+    g.lineTo(810, HZ + 6);
+    g.closePath();
+    g.fill();
+    // アーチの石
+    for (let i = 0; i <= 10; i++) {
+      const a0 = Math.PI + (i / 11) * Math.PI;
+      const a1 = Math.PI + ((i + 1) / 11) * Math.PI;
+      g.fillStyle = i % 2 ? '#3c2420' : '#46302a';
+      g.beginPath();
+      g.arc(640, HZ - 100, 168, a0 + 0.02, a1 - 0.02);
+      g.arc(640, HZ - 100, 138, a1 - 0.02, a0 + 0.02, true);
+      g.closePath();
+      g.fill();
+    }
+    for (const x of [478, 776]) for (let y = HZ - 96; y < HZ; y += 34) {
+      g.fillStyle = (y / 34) % 2 < 1 ? '#3c2420' : '#46302a';
+      g.beginPath();
+      g.roundRect(x, y, 26, 30, 4);
+      g.fill();
+    }
+    // 炉の口（火）
+    const mg = g.createRadialGradient(640, HZ + 10, 10, 640, HZ - 60, 200);
+    mg.addColorStop(0, '#fff6c8');
+    mg.addColorStop(0.25, '#ffc050');
+    mg.addColorStop(0.6, '#e0581c');
+    mg.addColorStop(1, '#4a1208');
+    g.fillStyle = mg;
+    g.beginPath();
+    g.moveTo(506, HZ + 6);
+    g.lineTo(506, HZ - 100);
+    g.arc(640, HZ - 100, 134, Math.PI, 0);
+    g.lineTo(774, HZ + 6);
+    g.closePath();
+    g.fill();
+    // 炭
+    for (let i = 0; i < 14; i++) {
+      const x = 516 + i * 18 + r() * 6;
+      g.fillStyle = '#3a0e08';
+      ell(g, x, HZ + 2, 12, 8);
+      g.fillStyle = 'rgba(255,170,80,0.8)';
+      ell(g, x - 2, HZ - 1, 5, 2.5);
+    }
+    // 左：道具かけ（槌・やっとこ・やすり）
+    g.fillStyle = '#5a3a26';
+    g.fillRect(70, 158, 300, 10);
+    const tool = (x, kind) => {
+      g.save();
+      g.translate(x, 168);
+      g.fillStyle = '#1a1010';
+      g.fillRect(-2, 0, 4, 10);
+      if (kind === 0) {
+        g.fillStyle = '#6a4a32';
+        g.fillRect(-3, 10, 6, 70);
+        g.fillStyle = '#2e2a32';
+        g.beginPath();
+        g.roundRect(-16, 70, 32, 18, 4);
+        g.fill();
+        g.fillStyle = 'rgba(255,170,100,0.5)';
+        g.fillRect(8, 72, 6, 14);
+      } else if (kind === 1) {
+        g.strokeStyle = '#2e2a32';
+        g.lineWidth = 5;
+        g.lineCap = 'round';
+        g.beginPath();
+        g.moveTo(-8, 12);
+        g.lineTo(4, 90);
+        g.moveTo(8, 12);
+        g.lineTo(-4, 90);
+        g.stroke();
+        g.strokeStyle = 'rgba(255,170,100,0.45)';
+        g.lineWidth = 2;
+        g.beginPath();
+        g.moveTo(8, 14);
+        g.lineTo(-3, 86);
+        g.stroke();
+      } else {
+        g.fillStyle = '#6a4a32';
+        g.fillRect(-3, 10, 6, 24);
+        g.fillStyle = '#3a3640';
+        g.fillRect(-4, 34, 8, 50);
+        g.fillStyle = 'rgba(255,170,100,0.4)';
+        g.fillRect(2, 36, 2, 46);
+      }
+      g.restore();
+    };
+    [0, 1, 2, 0, 1].forEach((k, i) => tool(100 + i * 60, k));
+    // 右：武器の棚（剣・槍・斧）
+    g.fillStyle = '#4a3020';
+    g.fillRect(900, 268, 300, 12);
+    g.fillRect(912, 150, 8, 120);
+    g.fillRect(1180, 150, 8, 120);
+    const lean = (x, h, head) => {
+      g.save();
+      g.translate(x, 268);
+      g.rotate(0.12);
+      g.fillStyle = '#6a4a32';
+      g.fillRect(-3, -h, 6, h);
+      g.fillStyle = '#9aa0b4';
+      if (head === 'blade') {
+        g.fillRect(-5, -h - 70, 10, 70);
+        g.fillStyle = '#c9a24a';
+        g.fillRect(-12, -h - 4, 24, 5);
+      } else if (head === 'lance') {
+        g.beginPath();
+        g.moveTo(0, -h - 34);
+        g.lineTo(7, -h - 6);
+        g.lineTo(-7, -h - 6);
+        g.fill();
+      } else {
+        g.beginPath();
+        g.moveTo(2, -h);
+        g.quadraticCurveTo(26, -h - 8, 24, -h + 22);
+        g.quadraticCurveTo(14, -h + 12, 2, -h + 14);
+        g.fill();
+      }
+      g.fillStyle = 'rgba(255,170,100,0.35)';
+      g.fillRect(-5, -h - 2, 3, h);
+      g.restore();
+    };
+    lean(950, 40, 'blade');
+    lean(1000, 120, 'lance');
+    lean(1050, 60, 'axe');
+    lean(1100, 40, 'blade');
+    lean(1150, 110, 'lance');
+    // 棚の上の地金
+    for (let i = 0; i < 4; i++) {
+      g.fillStyle = i % 2 ? '#7a7f90' : '#9aa0b4';
+      g.beginPath();
+      g.roundRect(930 + i * 36, 252, 30, 14, 3);
+      g.fill();
+    }
+  },
 };
 
 // ── 動く物 ──
@@ -515,6 +689,40 @@ const ANIM = {
       }
     }
   },
+  8(g, t) {
+    // 炉の火：ゆらぐ明かり、炎の舌、昇る火の粉
+    g.save();
+    g.globalCompositeOperation = 'lighter';
+    const k = 0.6 + 0.25 * Math.sin(t / 90) + 0.15 * Math.sin(t / 37);
+    const fg = g.createRadialGradient(640, HZ - 20, 10, 640, HZ - 40, 240);
+    fg.addColorStop(0, `rgba(255,200,110,${0.35 * k})`);
+    fg.addColorStop(1, 'rgba(255,120,40,0)');
+    g.fillStyle = fg;
+    g.fillRect(380, HZ - 280, 520, 300);
+    for (let i = 0; i < 7; i++) {
+      const x = 540 + i * 33;
+      const h = 50 + 26 * Math.sin(t / 110 + i * 1.7) + 14 * Math.sin(t / 47 + i);
+      const fl = g.createLinearGradient(0, HZ - h, 0, HZ);
+      fl.addColorStop(0, 'rgba(255,240,180,0)');
+      fl.addColorStop(0.5, 'rgba(255,190,80,0.55)');
+      fl.addColorStop(1, 'rgba(255,110,30,0.7)');
+      g.fillStyle = fl;
+      g.beginPath();
+      g.moveTo(x - 16, HZ);
+      g.quadraticCurveTo(x - 14, HZ - h * 0.5, x + 4 * Math.sin(t / 80 + i), HZ - h);
+      g.quadraticCurveTo(x + 14, HZ - h * 0.5, x + 16, HZ);
+      g.fill();
+    }
+    for (let i = 0; i < 30; i++) {
+      const q = PTS[i];
+      const p = ((t / 2200 + q.p / 6.28) % 1 + 1) % 1;
+      const x = 640 + (q.x / W - 0.5) * 260 + Math.sin(t / 400 + q.p) * 14 * p;
+      const y = HZ - 10 - p * 290;
+      g.fillStyle = `rgba(255,${150 + Math.round(90 * q.s)},80,${0.9 * (1 - p)})`;
+      ell(g, x, y, 2 + q.s * 1.5, 2 + q.s * 1.5);
+    }
+    g.restore();
+  },
 };
 
 const layers = new Map();
@@ -545,7 +753,7 @@ export function drawScenery(g, t, region, stars) {
     // 星は遠景の下に（裏の画面の空の上に毎回描くと重いので、星だけ先に）
     g.drawImage(c, 0, 0, W, HZ + 2, 0, 0, W, HZ + 2);
   }
-  if (r !== 5 && r !== 7) {
+  if (r !== 5 && r !== 7 && r !== 8) {
     for (const s of stars) {
       if (s.y > 160) continue;
       g.globalAlpha = (r === 4 ? 0.2 : 0.35) + 0.3 * Math.sin(t / 700 + s.p);
@@ -641,6 +849,31 @@ export function drawSide(g, t, region) {
       g.beginPath();
       g.ellipse(0, 0, 30, 6, 0, 0, Math.PI * 2);
       g.fill();
+    } else if (r === 8) {
+      // 鍛冶場：左は炭の山（火の残り）、右は焼き入れの水桶
+      if (x < 640) {
+        g.fillStyle = '#1e1210';
+        g.beginPath();
+        g.ellipse(0, 4, 40, 18, 0, Math.PI, 0);
+        g.fill();
+        for (let i = 0; i < 6; i++) {
+          g.fillStyle = `rgba(255,${120 + i * 15},60,${0.5 + 0.4 * Math.sin(t / 300 + i * 2 + x)})`;
+          ell(g, -26 + i * 10, -4 - (i % 3) * 5, 3, 2);
+        }
+      } else {
+        g.fillStyle = '#4a3020';
+        g.beginPath();
+        g.roundRect(-26, -30, 52, 36, 6);
+        g.fill();
+        g.fillStyle = '#2e1c14';
+        for (const y of [-22, -6]) g.fillRect(-26, y, 52, 4);
+        g.fillStyle = '#5ab0e0';
+        g.beginPath();
+        g.ellipse(0, -30, 24, 6, 0, 0, Math.PI * 2);
+        g.fill();
+        g.fillStyle = `rgba(220,245,255,${0.5 + 0.3 * k})`;
+        ell(g, -6 + 4 * k, -31, 8, 1.5);
+      }
     } else {
       // 揺れる海草
       g.strokeStyle = 'rgba(40,90,140,0.8)';
