@@ -747,9 +747,12 @@ function menuKey(e) {
     sfx.menu();
     btns[(i + d + btns.length) % btns.length].focus();
   };
-  if (screen === 'board' && ['KeyA', 'ArrowLeft', 'KeyD', 'ArrowRight'].includes(e.code)) {
+  if (['board', 'log', 'equip'].includes(screen) && ['KeyA', 'ArrowLeft', 'KeyD', 'ArrowRight'].includes(e.code)) {
     e.preventDefault();
-    switchBoardRegion(['KeyA', 'ArrowLeft'].includes(e.code) ? -1 : 1);
+    const d = ['KeyA', 'ArrowLeft'].includes(e.code) ? -1 : 1;
+    if (screen === 'board') switchBoardRegion(d);
+    else if (screen === 'log') switchLogRegion(d);
+    else switchEquipTab(d);
     return;
   }
   if (['KeyW', 'ArrowUp', 'KeyA', 'ArrowLeft'].includes(e.code)) go(-1);
@@ -857,6 +860,7 @@ function act(a, btn) {
   }
   else if (a.startsWith('q:') || a.startsWith('e:')) {
     const qid = a.slice(2);
+    lastQuest = a;
     const go = () => {
       SORTIE = startSortie(G, qid, { eliteOnly: a[0] === 'e' });
       startSortieBattle();
@@ -1022,6 +1026,7 @@ function renderBase() {
 }
 // クエストボード：地域ごとのタブ（A・D）。始めは、まだクリアしていない依頼がある一番先の地域
 let boardRegion = null;
+let lastQuest = null; // 最後に受けた依頼（q: か e:）
 function boardRegions() {
   return REGIONS.filter((x) => G.regions.includes(x.id));
 }
@@ -1054,14 +1059,18 @@ function renderBoard() {
         continue;
       }
       const rec = G.quests[q.id];
-      const medals = q.medals.map((m, k) => `<i class="${rec?.medals[k] ? 'on' : ''}">◆</i>`).join('');
+      const medals = q.medals.map((m, k) => (rec?.medals[k] ? '<i class="on">◆</i>' : '<i>◇</i>')).join('');
       html += `<button data-act="q:${q.id}" data-q="${q.id}"><b>${rec?.cleared ? '✔ ' : ''}${q.name}</b><small class="medals">${medals}</small></button>`;
       if (rec?.cleared) html += `<button class="sub" data-act="e:${q.id}" data-q="${q.id}"><b>└ 強敵だけ</b><small>${ENEMIES[q.battles.at(-1)].name}</small></button>`;
     }
   }
   $('board-menu').innerHTML = html;
-  focusFirst($('board-menu'));
-  renderDetail($('board-menu').querySelector('button')?.dataset.q);
+  const r0 = boardRegions().find((x) => x.id === boardRegion);
+  const next = r0?.quests.find((q) => questOpen(G, q.id) && !G.quests[q.id]?.cleared);
+  const pick = (next && $('board-menu').querySelector(`[data-act="q:${next.id}"]`)) || (lastQuest && $('board-menu').querySelector(`[data-act="${lastQuest}"]`));
+  if (pick) pick.focus();
+  else focusFirst($('board-menu'));
+  renderDetail(document.activeElement?.dataset?.q || $('board-menu').querySelector('button')?.dataset.q);
 }
 function renderDetail(id) {
   const f = id && findQuest(id);
@@ -1069,7 +1078,7 @@ function renderDetail(id) {
   const q = f.quest;
   const rec = G.quests[q.id];
   const foes = q.battles.map((e) => `<li class="${isElite(e) ? 'elite' : ''}">${ENEMIES[e].name}${isElite(e) ? '<small>強敵</small>' : ''}</li>`).join('');
-  const medals = q.medals.map((m, k) => `<li class="${rec?.medals[k] ? 'on' : ''}"><i>◆</i>${MEDAL_TEXT(m)}</li>`).join('');
+  const medals = q.medals.map((m, k) => `<li class="${rec?.medals[k] ? 'on' : ''}"><i>${rec?.medals[k] ? '◆' : '◇'}</i>${MEDAL_TEXT(m)}</li>`).join('');
   const drops = {};
   for (const e of q.battles) for (const [m, n] of Object.entries(DROPS[e] || {})) drops[m] = (drops[m] || 0) + n;
   $('board-detail').innerHTML = `<h3>${q.name}</h3><p class="story">${q.text}</p>
@@ -1293,11 +1302,35 @@ function artsOf(eid) {
 // 裏の深い型（deep）は元の敵と同じ物なので、ログには出さない
 const logEnemies = () => Object.keys(ENEMIES).filter((id) => !ENEMIES[id].training && !ENEMIES[id].deep).sort((a, b) => ENEMIES[a].region - ENEMIES[b].region);
 const met = (eid) => G.met.includes(eid);
+let logRegion = null;
+let logFocus = null; // 最後に練習した物（p:…）
+function logRegions() {
+  const ids = [...new Set(logEnemies().map((id) => ENEMIES[id].region))];
+  const seenR = ids.filter((r) => logEnemies().some((id) => ENEMIES[id].region === r && met(id)));
+  return REGIONS.filter((r) => (seenR.length ? seenR : ids.slice(0, 1)).includes(r.id));
+}
+function switchLogRegion(d) {
+  const rs = logRegions();
+  const i = rs.findIndex((r) => r.id === logRegion);
+  logRegion = rs[(i + d + rs.length) % rs.length].id;
+  logFocus = null;
+  sfx.menu();
+  renderLog();
+}
 function renderLog() {
   if (!G) G = loadGame();
+  const rs = logRegions();
+  if (!rs.some((r) => r.id === logRegion)) logRegion = rs.at(-1).id;
+  $('log-tabs').innerHTML = rs
+    .map((r) => {
+      const es = logEnemies().filter((id) => ENEMIES[id].region === r.id);
+      const done = es.every((id) => met(id) && artsOf(id).every((a) => G.seen.includes(a)));
+      return `<i data-r="${r.id}" class="${r.id === logRegion ? 'on' : ''}" style="--c:${r.color}">${r.post ? '裏' : r.id}${done ? '<b>✔</b>' : ''}</i>`;
+    })
+    .join('');
   let html = '';
   let n = 0;
-  for (const eid of logEnemies()) {
+  for (const eid of logEnemies().filter((id) => ENEMIES[id].region === logRegion)) {
     const e = ENEMIES[eid];
     if (!met(eid)) {
       html += `<div class="locked"><b>？？？</b><small>${REGIONS.find((r) => r.id === e.region)?.name || ''}</small></div>`;
@@ -1306,7 +1339,7 @@ function renderLog() {
     n++;
     const arts = artsOf(eid);
     const seen = arts.filter((a) => G.seen.includes(a));
-    html += `<button data-act="p:${eid}" data-e="${eid}"><b style="color:${e.color}">${e.name}</b><small>見切った ${seen.length}/${arts.length}・全部を練習</small></button>`;
+    html += `<button data-act="p:${eid}" data-e="${eid}"><b><i class="edot" style="--c:${e.color}"></i>${e.name}</b><small>見切った ${seen.length}/${arts.length}・全部を練習</small></button>`;
     for (const a of seen) html += `<button class="sub" data-act="p:${eid}:${a}" data-e="${eid}"><b>└ <i class="kdot" style="background:${KUI[ARTS[a].kind].color}"></i>${ARTS[a].name}</b><small>だけ練習</small></button>`;
   }
   // 埋まり具合（出会った悪夢と見切ったアーツ）。全部そろうと金の印
@@ -1317,8 +1350,10 @@ function renderLog() {
   const full = nMet === all.length && nSeen === arts.length;
   html = `<p class="log-sum ${full ? 'full' : ''}"><span>悪夢 <b>${nMet}</b>/${all.length}</span><span>アーツ <b>${nSeen}</b>/${arts.length}</span>${full ? '<em>★ ナイトメアログが全部埋まった</em>' : ''}</p>` + html;
   $('log-menu').innerHTML = html;
-  focusFirst($('log-menu'));
-  renderLogDetail($('log-menu').querySelector('button')?.dataset.e);
+  const back = logFocus && $('log-menu').querySelector(`[data-act="${logFocus}"]`);
+  if (back) back.focus();
+  else focusFirst($('log-menu'));
+  renderLogDetail(document.activeElement?.dataset?.e || $('log-menu').querySelector('button')?.dataset.e);
 }
 function renderLogDetail(eid) {
   if (!eid) {
@@ -1336,14 +1371,24 @@ function renderLogDetail(eid) {
       return `<li><i class="kdot" style="background:${k.color}"></i><b>${A.name}</b><span style="color:${k.color}">${k.label}${hits ? '・' + hits : ''}</span><span>${HOW_TEXT[k.how]}</span></li>`;
     })
     .join('');
-  $('log-detail').innerHTML = `<h3 style="color:${e.color}">${e.name}<small>${REGIONS.find((r) => r.id === e.region)?.name || ''}の${RANK_TEXT[e.rank]}</small></h3>
+  $('log-detail').innerHTML = `<h3><i class="edot" style="--c:${e.color}"></i>${e.name}<small>${REGIONS.find((r) => r.id === e.region)?.name || ''}の${RANK_TEXT[e.rank]}</small></h3>
     <div class="st"><span>HP<b>${e.hp}</b></span><span>距離<b class="small">${DIST_TEXT[e.distance]}</b></span><span>ブレイク<b>${e.brkMax}</b></span></div>
     <h4>アーツ<small>J で練習（倒れない・HP は戻る）</small></h4><ul class="arts">${rows}</ul>`;
 }
+$('log-tabs').addEventListener('click', (e) => {
+  const r = e.target.closest('[data-r]');
+  if (!r) return;
+  logRegion = Number(r.dataset.r);
+  logFocus = null;
+  sfx.menu();
+  renderLog();
+});
 $('log-menu').addEventListener('focusin', (e) => renderLogDetail(e.target.closest('button')?.dataset.e));
 $('log-menu').addEventListener('pointerover', (e) => e.target.closest('button')?.focus());
 function startPractice(eid, art) {
   const e = ENEMIES[eid];
+  logFocus = art ? `p:${eid}:${art}` : `p:${eid}`;
+  logRegion = e.region;
   const list = art ? [art] : artsOf(eid).filter((a) => G.seen.includes(a));
   if (!list.length) return;
   const def = { ...e, hp: 9999, training: true, phases: [{ hpBelow: 1, rotation: list }] };
@@ -1353,25 +1398,44 @@ function startPractice(eid, art) {
 // ── 装備（武器2つ） ──
 const RANGE_TEXT = { near: 'ニア（近い敵に強い）', mid: 'ミドル', far: 'ファー（遠い敵に強い）' };
 const WEAPON_TEXT = { blade: '速い。リンクが多い', bow: 'TP がたまりやすい', lance: '派生が多い', axe: '重い。ブレイクが大きい', wand: 'カットインが強い。回復の技' };
+let equipTab = 0; // 0 武器・1 防具・2 アクセサリー
+const EQUIP_TABS = [['武器', '#ffd166'], ['防具', '#7fb3ff'], ['アクセサリー', '#ff9fc8']];
+function switchEquipTab(d) {
+  const n = equipTabs().length;
+  equipTab = (equipTab + d + n) % n;
+  sfx.menu();
+  renderEquip();
+}
+function equipTabs() {
+  return [0, G.owned.armor.length ? 1 : -1, G.owned.acc.length ? 2 : -1].filter((x) => x >= 0);
+}
 function renderEquip(focus) {
   if (!G) G = loadGame();
+  if (focus) equipTab = focus.startsWith('ea:') ? 1 : focus.startsWith('ec:') ? 2 : 0;
+  if (!equipTabs().includes(equipTab)) equipTab = 0;
+  $('equip-tabs').innerHTML = equipTabs()
+    .map((k) => {
+      const cnt = k === 0 ? '' : k === 1 ? (G.equip.armor ? '<b>●</b>' : '') : G.equip.acc.length ? `<b>●${G.equip.acc.length}</b>` : '';
+      return `<i data-t="${k}" class="${k === equipTab ? 'on' : ''}" style="--c:${EQUIP_TABS[k][1]}">${EQUIP_TABS[k][0]}${cnt}</i>`;
+    })
+    .join('');
   const owned = WEAPON_ORDER.filter((w) => G.weapons[w]);
   let html = '';
-  ['武器1（J・K・L）', '武器2（U・I・O）'].forEach((label, slot) => {
+  if (equipTab === 0) ['武器1（J・K・L）', '武器2（U・I・O）'].forEach((label, slot) => {
     html += `<h3>${label}</h3>`;
     for (const w of owned) {
       const on = G.equip.weapons[slot] === w;
       html += `<button data-act="eq:${slot}:${w}" data-w="${w}" data-k="${slot}:${w}" class="${on ? 'on' : ''}"><b>${on ? '● ' : ''}<span style="color:${WEAPONS[w].color}">${WEAPONS[w].name}</span></b><small>段${G.weapons[w].tier} ${starStr(G.weapons[w].stars)}</small></button>`;
     }
   });
-  if (G.owned.armor.length) {
+  if (equipTab === 1 && G.owned.armor.length) {
     html += '<h3>防具（1つ）</h3>';
     for (const id of G.owned.armor) {
       const on = G.equip.armor === id;
       html += `<button data-act="ea:${id}" data-k="ea:${id}" data-g="armor:${id}" class="${on ? 'on' : ''}"><b>${on ? '● ' : ''}${ARMOR[id].name}</b><small>${on ? 'もう一度で外す' : '付ける'}</small></button>`;
     }
   }
-  if (G.owned.acc.length) {
+  if (equipTab === 2 && G.owned.acc.length) {
     html += `<h3>アクセサリー（2つまで・いま ${G.equip.acc.length}）</h3>`;
     for (const id of G.owned.acc) {
       const on = G.equip.acc.includes(id);
@@ -1382,8 +1446,9 @@ function renderEquip(focus) {
   const btn = focus && $('equip-menu').querySelector(`[data-k="${focus}"]`);
   if (btn) btn.focus();
   else focusFirst($('equip-menu'));
-  if (btn?.dataset.g) renderGearDetail('equip-detail', btn.dataset.g);
-  else renderEquipDetail(btn?.dataset.w || G.equip.weapons[0]);
+  const cur = $('equip-menu').contains(document.activeElement) ? document.activeElement : btn;
+  if (cur?.dataset.g) renderGearDetail('equip-detail', cur.dataset.g);
+  else renderEquipDetail(cur?.dataset.w || G.equip.weapons[0]);
 }
 function techNum(X) {
   return `×${X.pow.reduce((a, b) => a + b, 0).toFixed(1)}${X.brk ? ` ブレイク${X.brk}` : ''}${X.heal ? ` 回復${Math.round(X.heal * 100)}%` : ''}${X.tp ? ` TP+${X.tp}` : ''}`;
@@ -1438,6 +1503,13 @@ function renderEquipDetail(w) {
     <p class="story">技とカットインの倍率はアタックに掛かる（ほかに段・★・コンボ・距離）。</p>
     <p class="story">フィナーレ（Space、TP 100）はどの武器でも同じ：×${FINALE.pow[0]}・ブレイク${FINALE.brk}。強さは武器1 の段と★で上がり、距離では下がらない（パリィのカウンターも同じ）</p>`;
 }
+$('equip-tabs').addEventListener('click', (e) => {
+  const t = e.target.closest('[data-t]');
+  if (!t) return;
+  equipTab = Number(t.dataset.t);
+  sfx.menu();
+  renderEquip();
+});
 $('equip-menu').addEventListener('focusin', (e) => {
   const b = e.target.closest('button');
   if (b?.dataset.g) renderGearDetail('equip-detail', b.dataset.g);
