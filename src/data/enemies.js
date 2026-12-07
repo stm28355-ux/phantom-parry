@@ -163,6 +163,25 @@ export const ARTS = {
   ln_tide: { name: '夜の潮', kind: 'wave', windup: 900, hits: [{ at: 0, lanes: 'all', pow: 1 }, { at: 600, lanes: 'aim', kind: 'thrust', pow: 1 }], after: 350 },
   ln_sweep: { name: '宵の払い', kind: 'sweep', windup: 850, hits: [{ at: 0, lanes: 'aim2', pow: 1.1 }], gap: 900 },
   ln_hush: { name: 'しじまの夜', kind: 'thrust', windup: 1100, hits: [{ at: 0, lanes: 'home', pow: 1.4 }], gap: 900 },
+  // ── 裏ボス：ベルノワール（宿の鐘の黒い双子） ──
+  bn_toll: { name: '弔いの鐘', kind: 'slam', windup: 1000, hits: [{ at: 0, lanes: 'all', pow: 1.3 }], gap: 900 },
+  bn_swing: { name: '黒い振り子', kind: 'sweep', windup: 850, hits: [{ at: 0, lanes: [0, 1], pow: 1 }, { at: 400, lanes: [1, 2], pow: 1 }, { at: 800, lanes: [0, 1], pow: 1 }], after: 350 },
+  bn_echo: { name: 'こだま打ち', kind: 'thrust', windup: 750, hits: [{ at: 0, lanes: 'aim', pow: 0.85 }, { at: 220, lanes: 'aim', pow: 0.85 }, { at: 440, lanes: 'aim', pow: 0.85 }, { at: 660, lanes: 'aim', pow: 0.85 }], after: 350 },
+  bn_ring: { name: '音の輪', kind: 'wave', windup: 900, hits: [{ at: 0, lanes: 'all', pow: 1 }, { at: 550, lanes: 'aim', kind: 'thrust', pow: 1 }], after: 350 },
+  bn_rope: { name: '鐘の綱', kind: 'grab', windup: 900, hits: [{ at: 0, lanes: 'home', pow: 1.2 }], after: 350 },
+  bn_crack: { name: 'ひびの音', kind: 'thrust', windup: 800, hits: [{ at: 0, lanes: 'aim', fake: true }, { at: 0, lanes: 'mir', pow: 1.1 }, { at: 420, lanes: 'aim', pow: 1, pause: { at: 0.5, ms: 350 } }], after: 350 },
+  bn_peal: { name: '早鐘', kind: 'thrust', windup: 650, hits: [{ at: 0, lanes: 'aim', pow: 1.1 }], after: 300 },
+  // ── 裏ボス：ファントム（ドリフターの影。5つの武器の技をまねる） ──
+  ph_slash: { name: '影のスラッシュ', kind: 'sweep', windup: 700, hits: [{ at: 0, lanes: 'aim2', pow: 1 }, { at: 320, lanes: 'aim', kind: 'thrust', pow: 1 }], after: 300 },
+  ph_cross: { name: '影のクロスエッジ', kind: 'thrust', windup: 750, hits: [{ at: 0, lanes: 'aim', pow: 0.9 }, { at: 200, lanes: 'mir', pow: 0.9 }, { at: 400, lanes: 'aim', pow: 1 }], after: 350 },
+  ph_arrow: { name: '影の矢', kind: 'thrust', windup: 900, hits: [{ at: 0, lanes: 'home', pow: 1.2, shift: { at: 0.4, a: 0.6, b: 2 } }], after: 300 },
+  ph_rain: { name: '影のアローレイン', kind: 'thrust', windup: 850, hits: [{ at: 0, lanes: [0], pow: 0.8 }, { at: 160, lanes: [1], pow: 0.8 }, { at: 320, lanes: [2], pow: 0.8 }, { at: 520, lanes: 'aim', pow: 0.9 }], after: 350 },
+  ph_lance: { name: '影の突き', kind: 'thrust', windup: 800, hits: [{ at: 0, lanes: 'aim', pow: 1.2, pause: { at: 0.5, ms: 400 } }], after: 350 },
+  ph_quake: { name: '影の大地割り', kind: 'slam', windup: 1100, hits: [{ at: 0, lanes: 'all', pow: 1.4 }], gap: 900 },
+  ph_whirl: { name: '影のワールウィンド', kind: 'lowgrab', windup: 900, hits: [{ at: 0, lanes: 'all', pow: 1 }, { at: 520, lanes: 'aim', kind: 'grab', pow: 1.1 }], after: 350 },
+  ph_comet: { name: '影のコメット', kind: 'wave', windup: 1000, hits: [{ at: 0, lanes: 'all', pow: 1 }, { at: 620, lanes: 'home', kind: 'thrust', pow: 1.2 }], gap: 900 },
+  ph_parry: { name: '影のパリィ', kind: 'thrust', windup: 600, hits: [{ at: 0, lanes: 'aim', pow: 1.1 }], after: 300 },
+  ph_finale: { name: '影のフィナーレ', kind: 'thrust', windup: 1500, hits: [{ at: 0, lanes: 'aim', pow: 1 }, { at: 220, lanes: 'mir', pow: 1 }, { at: 440, lanes: 'aim', pow: 1 }, { at: 700, lanes: 'all', kind: 'slam', pow: 1.3 }], gap: 900 },
   ln_bell: { name: '鐘のこだま', kind: 'slam', windup: 1000, hits: [{ at: 0, lanes: 'all', pow: 1.3 }], gap: 900 },
   ln_snow: { name: '雪の針', kind: 'thrust', windup: 800, hits: [{ at: 0, lanes: 'aim', pow: 1.1, pause: { at: 0.5, ms: 450 } }, { at: 400, lanes: 'aim', pow: 1 }], after: 350 },
   ln_hug: { name: '夜の抱擁', kind: 'grab', windup: 900, hits: [{ at: 0, lanes: 'aim2', pow: 1.2 }], after: 350 },
@@ -630,3 +649,26 @@ const DEEP_SET = [
   [4, ['mirrorcat', 'stardust', 'nightcap', 'mirrorqueen', 'buoyknight', 'cuckoohawk', 'aurorafox', 'glasslynx', 'eclipse']],
 ];
 for (const [n, ids] of DEEP_SET) for (const id of ids) ENEMIES[`d${n}_${id}`] = deepOf(id, n);
+
+// 裏ボス2体（ナイトメアログに出る）
+ENEMIES.bellnoir = {
+  name: 'ベルノワール', rank: 'boss', region: 7, distance: 'mid', chime: { every: 2 }, sway: { every: 4 }, interrupt: { every: 3, art: 'bn_peal' },
+  hp: 15000, atk: 74, def: 13, spd: 28, brkMax: 520, chain: 4, chainMax: 5, windupMul: 0.9,
+  color: '#4a3a66',
+  phases: [
+    { hpBelow: 1, rotation: ['bn_echo', 'bn_swing', 'bn_ring', 'bn_toll'] },
+    { hpBelow: 0.66, rotation: ['bn_swing', 'bn_rope', 'bn_echo', 'bn_crack', { art: 'bn_toll', windup: 800 }] },
+    { hpBelow: 0.33, gim: { chime: { every: 1 } }, interrupt: { every: 2, art: 'bn_peal' }, rotation: ['bn_crack', 'bn_echo', 'bn_swing', 'bn_ring', 'bn_rope', { art: 'bn_toll', windup: 1400 }] },
+  ],
+};
+ENEMIES.phantom = {
+  name: 'ファントム', rank: 'boss', region: 7, distance: 'mid', interrupt: { every: 2, art: 'ph_parry' },
+  hp: 16500, atk: 76, def: 14, spd: 30, brkMax: 560, chain: 4, chainMax: 5, windupMul: 0.9, deepRead: 1,
+  color: '#2a3a7a',
+  phases: [
+    { hpBelow: 1, rotation: ['ph_slash', 'ph_cross', 'ph_arrow', 'ph_slash'] },
+    { hpBelow: 0.75, rotation: ['ph_arrow', 'ph_rain', 'ph_cross', 'ph_lance', 'ph_arrow'] },
+    { hpBelow: 0.5, gim: { mirror: { every: 3 } }, rotation: ['ph_lance', 'ph_quake', 'ph_whirl', 'ph_cross', 'ph_rain'] },
+    { hpBelow: 0.25, gim: { mirror: { every: 4 }, tilt: { every: 3 } }, interrupt: { every: 1, art: 'ph_parry' }, rotation: ['ph_comet', 'ph_slash', 'ph_whirl', 'ph_rain', 'ph_quake', { art: 'ph_finale', windup: 1500 }] },
+  ],
+};

@@ -248,6 +248,11 @@ export const REGIONS = [
         medals: [{ kind: 'nohit' }, { kind: 'parry', n: 12 }, { kind: 'time', sec: 360 }],
       },
       {
+        id: 'r7h1', name: '黒い鐘', text: '底のほうで、宿の鐘とそっくりの音がする。鳴るたびに、夜が少し長くなる。',
+        battles: ['d2_tickbat', 'd2_gearmouse', 'bellnoir'],
+        medals: [{ kind: 'nohit' }, { kind: 'parry', n: 14 }, { kind: 'time', sec: 420 }],
+      },
+      {
         id: 'r7q3', name: 'ディープ Ⅲ', text: '三段目。やまない雪が、眠りの底まで降りつもっている。',
         battles: ['d3_snowman', 'd3_shardsprite', 'd3_candleghost', 'd3_frostdoll'],
         medals: [{ kind: 'nohit' }, { kind: 'parry', n: 13 }, { kind: 'time', sec: 360 }],
@@ -262,6 +267,11 @@ export const REGIONS = [
         gauntlet: true,
         battles: ['d4_buoyknight', 'd4_cuckoohawk', 'd4_aurorafox', 'd4_glasslynx', 'd4_eclipse'],
         medals: [{ kind: 'nohit' }, { kind: 'parry', n: 20 }, { kind: 'time', sec: 240 }],
+      },
+      {
+        id: 'r7h2', name: '影の夢渡り', text: 'いちばん底に、あなたと同じ技を使う影がいる。',
+        battles: ['phantom'],
+        medals: [{ kind: 'nohit' }, { kind: 'parry', n: 14 }, { kind: 'time', sec: 480 }],
       },
     ],
   },
@@ -361,6 +371,8 @@ export const DROPS = {
   d4_aurorafox: { dawn_shard: 1 },
   d4_glasslynx: { dawn_shard: 1 },
   d4_eclipse: { dawn_shard: 2 },
+  bellnoir: { dawn_shard: 4 },
+  phantom: { dawn_shard: 5 },
 };
 
 export function findQuest(id) {

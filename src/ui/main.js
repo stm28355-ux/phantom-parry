@@ -722,6 +722,11 @@ function menuKey(e) {
     sfx.menu();
     btns[(i + d + btns.length) % btns.length].focus();
   };
+  if (screen === 'board' && ['KeyA', 'ArrowLeft', 'KeyD', 'ArrowRight'].includes(e.code)) {
+    e.preventDefault();
+    switchBoardRegion(['KeyA', 'ArrowLeft'].includes(e.code) ? -1 : 1);
+    return;
+  }
   if (['KeyW', 'ArrowUp', 'KeyA', 'ArrowLeft'].includes(e.code)) go(-1);
   else if (['KeyS', 'ArrowDown', 'KeyD', 'ArrowRight'].includes(e.code)) go(1);
   else if (['KeyJ', 'Enter', 'Space'].includes(e.code)) {
@@ -990,9 +995,33 @@ function renderBase() {
     <h3>素材</h3><ul class="mats">${mats.length ? mats.map(([id, n]) => `<li>${matName(id)}<b>×${n}</b></li>`).join('') : '<li class="dim">まだない（依頼で集める）</li>'}</ul>`;
   focusFirst($('base-menu'));
 }
+// クエストボード：地域ごとのタブ（A・D）。始めは、まだクリアしていない依頼がある一番先の地域
+let boardRegion = null;
+function boardRegions() {
+  return REGIONS.filter((x) => G.regions.includes(x.id));
+}
+function defaultBoardRegion() {
+  const open = boardRegions();
+  const todo = open.filter((r) => r.quests.some((q) => questOpen(G, q.id) && !G.quests[q.id]?.cleared));
+  return (todo.at(-1) || open.at(-1)).id;
+}
+function switchBoardRegion(d) {
+  const open = boardRegions();
+  const i = open.findIndex((r) => r.id === boardRegion);
+  boardRegion = open[(i + d + open.length) % open.length].id;
+  sfx.menu();
+  renderBoard();
+}
 function renderBoard() {
+  if (!boardRegions().some((r) => r.id === boardRegion)) boardRegion = defaultBoardRegion();
+  $('board-tabs').innerHTML = boardRegions()
+    .map((r) => {
+      const done = r.quests.every((q) => G.quests[q.id]?.cleared);
+      return `<i data-r="${r.id}" class="${r.id === boardRegion ? 'on' : ''}" style="--c:${r.color}">${r.post ? '裏' : r.id}${done ? '<b>✔</b>' : ''}</i>`;
+    })
+    .join('');
   let html = '';
-  for (const r of REGIONS.filter((x) => G.regions.includes(x.id))) {
+  for (const r of boardRegions().filter((x) => x.id === boardRegion)) {
     html += `<h3 style="color:${r.color}">${r.name}<small>${r.dream}</small></h3>`;
     for (const q of r.quests) {
       if (!questOpen(G, q.id)) {
@@ -1023,6 +1052,13 @@ function renderDetail(id) {
     <h4>メダル<small>初めて取ると ${matName(f.region.material)} ×2</small></h4><ul class="medal-list">${medals}</ul>
     <h4>手に入る素材</h4><div class="reward">${Object.entries(drops).map(([m, n]) => `<span class="chip">${matName(m)} ×${n}</span>`).join('')}</div>`;
 }
+$('board-tabs').addEventListener('click', (e) => {
+  const r = e.target.closest('[data-r]');
+  if (!r) return;
+  boardRegion = Number(r.dataset.r);
+  sfx.menu();
+  renderBoard();
+});
 $('board-menu').addEventListener('focusin', (e) => renderDetail(e.target.closest('button')?.dataset.q));
 $('board-menu').addEventListener('pointerover', (e) => e.target.closest('button')?.focus());
 $('base-menu').addEventListener('pointerover', (e) => e.target.closest('button')?.focus());
@@ -1248,6 +1284,13 @@ function renderLog() {
     html += `<button data-act="p:${eid}" data-e="${eid}"><b style="color:${e.color}">${e.name}</b><small>見切った ${seen.length}/${arts.length}・全部を練習</small></button>`;
     for (const a of seen) html += `<button class="sub" data-act="p:${eid}:${a}" data-e="${eid}"><b>└ <i class="kdot" style="background:${KUI[ARTS[a].kind].color}"></i>${ARTS[a].name}</b><small>だけ練習</small></button>`;
   }
+  // 埋まり具合（出会った悪夢と見切ったアーツ）。全部そろうと金の印
+  const all = logEnemies();
+  const arts = [...new Set(all.flatMap(artsOf))];
+  const nMet = all.filter(met).length;
+  const nSeen = arts.filter((x) => G.seen.includes(x)).length;
+  const full = nMet === all.length && nSeen === arts.length;
+  html = `<p class="log-sum ${full ? 'full' : ''}"><span>悪夢 <b>${nMet}</b>/${all.length}</span><span>アーツ <b>${nSeen}</b>/${arts.length}</span>${full ? '<em>★ ナイトメアログが全部埋まった</em>' : ''}</p>` + html;
   $('log-menu').innerHTML = html;
   focusFirst($('log-menu'));
   renderLogDetail($('log-menu').querySelector('button')?.dataset.e);

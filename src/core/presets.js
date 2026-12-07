@@ -31,6 +31,8 @@ export const PRESETS = {
   r6: { name: '地域6 の始め（地域5 クリア）', clear: R5 },
   r6boss: { name: 'ラスボスの前（依頼4つクリア）', clear: [...R5, 'r6q1', 'r6q2', 'r6q3', 'r6q4'] },
   r6clear: { name: 'ラスボスを倒した後', clear: [...R5, 'r6q1', 'r6q2', 'r6q3', 'r6q4', 'r6q5'] },
+  r7bell: { name: '裏ボス ベルノワールの前（ディープ Ⅱ まで）', clear: [...R5, 'r6q1', 'r6q2', 'r6q3', 'r6q4', 'r6q5', 'r7q1', 'r7q2'] },
+  r7last: { name: '裏ボス ファントムの前（連戦まで）', clear: [...R5, 'r6q1', 'r6q2', 'r6q3', 'r6q4', 'r6q5', 'r7q1', 'r7q2', 'r7h1', 'r7q3', 'r7q4', 'r7q5'] },
 };
 
 function artsOf(eid) {

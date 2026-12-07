@@ -2947,11 +2947,219 @@ export const ENEMY_ART = {
     }
   },
 
+  // 裏ボス：ベルノワール。宿の鐘の黒い双子。ひびから紫の光、鐘の口に金の舌（振り子）
+  bellnoir(g, t, ws, color) {
+    const up = ws?.phase === 'windup' ? ws.k : ws?.phase === 'release' ? 1 - ws.k : 0;
+    const sw = Math.sin(t / 700) * 0.06 + up * 0.1 * Math.sin(t / 90);
+    const fy = Math.sin(t / 900) * 4;
+    // 上へのびる鎖
+    g.strokeStyle = '#5a4a7a';
+    g.lineWidth = 5;
+    for (let i = 0; i < 6; i++) {
+      g.beginPath();
+      g.ellipse(0, -262 - i * 16 + fy, 5, 9, 0, 0, Math.PI * 2);
+      g.stroke();
+    }
+    g.save();
+    g.translate(0, -250 + fy);
+    g.rotate(sw);
+    // 鳴る輪（放つとき）
+    if (up > 0) {
+      for (let i = 0; i < 3; i++) {
+        const r = 120 + i * 26 + (t / 6) % 26;
+        g.strokeStyle = `rgba(200,170,255,${0.35 * up * (1 - i / 3)})`;
+        g.lineWidth = 3;
+        g.beginPath();
+        g.arc(0, 150, r, 1.1 * Math.PI, 1.9 * Math.PI);
+        g.stroke();
+      }
+    }
+    // 金の舌（鐘の口の中で揺れる）
+    const cl = Math.sin(t / 500) * 0.25 - sw * 2;
+    g.save();
+    g.translate(0, 60);
+    g.rotate(cl);
+    g.strokeStyle = '#8a6a3a';
+    g.lineWidth = 6;
+    g.beginPath();
+    g.moveTo(0, 0);
+    g.lineTo(0, 150);
+    g.stroke();
+    glow(g, '#ffd98a', 16);
+    g.fillStyle = '#ffd166';
+    ell(g, 0, 160, 20, 20);
+    g.shadowBlur = 0;
+    g.restore();
+    // 鐘の体
+    const bg = g.createLinearGradient(-110, 0, 110, 0);
+    bg.addColorStop(0, '#1a1428');
+    bg.addColorStop(0.45, '#4a3a66');
+    bg.addColorStop(0.6, '#3a2e52');
+    bg.addColorStop(1, '#120e1e');
+    g.fillStyle = bg;
+    g.beginPath();
+    g.moveTo(-44, 0);
+    g.quadraticCurveTo(-60, 10, -66, 80);
+    g.quadraticCurveTo(-74, 150, -118, 186);
+    g.lineTo(118, 186);
+    g.quadraticCurveTo(74, 150, 66, 80);
+    g.quadraticCurveTo(60, 10, 44, 0);
+    g.closePath();
+    g.fill();
+    // 頭の輪
+    g.fillStyle = '#2a2040';
+    rr(g, -26, -22, 52, 26, 10);
+    g.fill();
+    g.strokeStyle = '#d9a441';
+    g.lineWidth = 4;
+    g.stroke();
+    // 金の帯
+    g.fillStyle = '#d9a441';
+    g.fillRect(-100, 168, 200, 8);
+    g.fillRect(-70, 104, 140, 5);
+    g.fillStyle = '#ffe08a';
+    for (let i = -3; i <= 3; i++) ell(g, i * 26, 172, 3, 3);
+    // ひび（紫に光る）
+    const k = 0.55 + 0.45 * Math.sin(t / 380);
+    glow(g, '#b48aff', 10 + 10 * up);
+    g.strokeStyle = `rgba(200,160,255,${0.6 + 0.4 * k})`;
+    g.lineWidth = 2.5;
+    g.beginPath();
+    g.moveTo(30, 20);
+    g.lineTo(18, 52);
+    g.lineTo(34, 70);
+    g.lineTo(22, 98);
+    g.moveTo(-60, 120);
+    g.lineTo(-40, 140);
+    g.lineTo(-52, 162);
+    g.stroke();
+    // 眠そうな顔（半分閉じた光る目）
+    g.fillStyle = `rgba(230,210,255,${0.8 + 0.2 * up})`;
+    for (const sx of [-1, 1]) {
+      g.beginPath();
+      g.ellipse(sx * 24, 66, 13, 4 + 5 * up, 0, 0, Math.PI);
+      g.fill();
+    }
+    g.shadowBlur = 0;
+    g.fillStyle = 'rgba(20,12,36,0.9)';
+    ell(g, 0, 88, 8, 3 + 4 * up);
+    g.restore();
+  },
+
+  // 裏ボス：ファントム。ドリフターの影。紺のフード、青白い目とマフラー、後ろを5つの武器の影が回る
+  phantom(g, t, ws, color) {
+    const up = ws?.phase === 'windup' ? ws.k : ws?.phase === 'release' ? 1 - ws.k : 0;
+    const fy = Math.sin(t / 800) * 5;
+    // 武器の影（ブレード・ボウ・ランス・アックス・ワンド）
+    const W = [['#e8d27a', 'blade'], ['#9fd39a', 'bow'], ['#cfe0ff', 'lance'], ['#ff8f6b', 'axe'], ['#6fe6c8', 'wand']];
+    const R = 120 - 40 * up;
+    W.forEach(([c, w], i) => {
+      const a = t / 1400 + (i / 5) * Math.PI * 2;
+      const x = Math.cos(a) * R;
+      const y = -140 + Math.sin(a) * R * 0.45 + fy;
+      g.save();
+      g.translate(x, y);
+      g.rotate(a + Math.PI / 2);
+      g.globalAlpha = 0.55 + 0.35 * up;
+      glow(g, c, 12);
+      g.strokeStyle = c;
+      g.fillStyle = c;
+      g.lineWidth = 4;
+      g.lineCap = 'round';
+      g.beginPath();
+      if (w === 'blade') {
+        g.moveTo(0, -30);
+        g.lineTo(0, 22);
+        g.stroke();
+        g.fillRect(-10, 14, 20, 4);
+      } else if (w === 'bow') {
+        g.arc(0, 0, 26, -1.2, 1.2);
+        g.stroke();
+        g.lineWidth = 1.5;
+        g.beginPath();
+        g.moveTo(Math.cos(-1.2) * 26, Math.sin(-1.2) * 26);
+        g.lineTo(Math.cos(1.2) * 26, Math.sin(1.2) * 26);
+        g.stroke();
+      } else if (w === 'lance') {
+        g.moveTo(0, -34);
+        g.lineTo(0, 30);
+        g.stroke();
+        g.beginPath();
+        g.moveTo(0, -44);
+        g.lineTo(7, -30);
+        g.lineTo(-7, -30);
+        g.fill();
+      } else if (w === 'axe') {
+        g.moveTo(0, -28);
+        g.lineTo(0, 28);
+        g.stroke();
+        g.beginPath();
+        g.moveTo(0, -26);
+        g.quadraticCurveTo(24, -20, 20, 0);
+        g.lineTo(0, -8);
+        g.fill();
+      } else {
+        g.moveTo(0, -24);
+        g.lineTo(0, 28);
+        g.stroke();
+        star(g, 0, -30, 9);
+      }
+      g.restore();
+    });
+    g.shadowBlur = 0;
+    g.globalAlpha = 1;
+    // 影のもや（足もと）
+    const mg = g.createRadialGradient(0, -10, 10, 0, -10, 120);
+    mg.addColorStop(0, 'rgba(60,80,200,0.45)');
+    mg.addColorStop(1, 'rgba(20,20,80,0)');
+    g.fillStyle = mg;
+    ell(g, 0, -10, 120, 40);
+    // マント
+    const cg = g.createLinearGradient(0, -230, 0, 0);
+    cg.addColorStop(0, '#2a3a7a');
+    cg.addColorStop(1, '#0c1030');
+    g.fillStyle = cg;
+    g.beginPath();
+    g.moveTo(0, -232 + fy);
+    g.quadraticCurveTo(-70, -228 + fy, -72, -150 + fy);
+    g.quadraticCurveTo(-86, -60, -96, -6);
+    g.quadraticCurveTo(-50, 6 + 6 * Math.sin(t / 300), 0, -2);
+    g.quadraticCurveTo(50, 6 + 6 * Math.sin(t / 300 + 1), 96, -6);
+    g.quadraticCurveTo(86, -60, 72, -150 + fy);
+    g.quadraticCurveTo(70, -228 + fy, 0, -232 + fy);
+    g.fill();
+    g.strokeStyle = 'rgba(140,170,255,0.6)';
+    g.lineWidth = 2;
+    g.stroke();
+    // フードの中（影）と目
+    g.fillStyle = '#05081a';
+    ell(g, 0, -172 + fy, 40, 44);
+    glow(g, '#9fe0ff', 14 + 12 * up);
+    g.fillStyle = `rgba(210,240,255,${0.8 + 0.2 * Math.sin(t / 300)})`;
+    ell(g, -14, -174 + fy, 6, 3 + 2 * up);
+    ell(g, 14, -174 + fy, 6, 3 + 2 * up);
+    g.shadowBlur = 0;
+    // 青白いマフラー（ドリフターの金のマフラーの影）
+    g.fillStyle = '#b8ccff';
+    g.beginPath();
+    g.moveTo(-50, -128 + fy);
+    g.quadraticCurveTo(0, -106 + fy, 50, -128 + fy);
+    g.lineTo(48, -114 + fy);
+    g.quadraticCurveTo(0, -92 + fy, -48, -114 + fy);
+    g.fill();
+    const tail = Math.sin(t / 260) * 10;
+    g.beginPath();
+    g.moveTo(30, -116 + fy);
+    g.quadraticCurveTo(70, -100 + tail, 96, -80 + tail);
+    g.lineTo(88, -70 + tail);
+    g.quadraticCurveTo(64, -90 + tail, 24, -104 + fy);
+    g.fill();
+  },
 };
 
 // 大きい絵を帯にかからない高さに収める
-const SCALE = { sleepmoth: 0.92, slumberwolf: 0.9, hummingwitch: 0.8, buoyknight: 0.88, ghostcaptain: 0.72, clockknight: 0.88, cuckoohawk: 0.95, timekeeper: 0.62, glacierbear: 0.95, frostdoll: 0.6, twinjester: 0.82, mirrorqueen: 0.52, nocturne: 0.85, eclipse: 0.72, longnight: 0.48 };
-const HEIGHT = { dozelamb: 100, hushowl: 134, sleepmoth: 150, pillowcap: 112, slumberwolf: 150, hummingwitch: 175, drowncrab: 90, bubblefish: 140, anchorghost: 130, tideeel: 150, buoyknight: 155, ghostcaptain: 200, gearmouse: 96, tickbat: 140, chimegolem: 118, clockknight: 162, cuckoohawk: 142, timekeeper: 262, frostbunny: 120, snowman: 128, penguin: 104, glacierbear: 142, aurorafox: 106, frostdoll: 250, shardsprite: 130, mirrorcat: 100, candleghost: 160, twinjester: 180, glasslynx: 112, mirrorqueen: 290, dreameater: 110, stardust: 140, nightcap: 150, nocturne: 175, eclipse: 200, longnight: 300 };
+const SCALE = { sleepmoth: 0.92, slumberwolf: 0.9, hummingwitch: 0.8, buoyknight: 0.88, ghostcaptain: 0.72, clockknight: 0.88, cuckoohawk: 0.95, timekeeper: 0.62, glacierbear: 0.95, frostdoll: 0.6, twinjester: 0.82, mirrorqueen: 0.52, nocturne: 0.85, eclipse: 0.72, longnight: 0.48, bellnoir: 0.6, phantom: 0.66 };
+const HEIGHT = { dozelamb: 100, hushowl: 134, sleepmoth: 150, pillowcap: 112, slumberwolf: 150, hummingwitch: 175, drowncrab: 90, bubblefish: 140, anchorghost: 130, tideeel: 150, buoyknight: 155, ghostcaptain: 200, gearmouse: 96, tickbat: 140, chimegolem: 118, clockknight: 162, cuckoohawk: 142, timekeeper: 262, frostbunny: 120, snowman: 128, penguin: 104, glacierbear: 142, aurorafox: 106, frostdoll: 250, shardsprite: 130, mirrorcat: 100, candleghost: 160, twinjester: 180, glasslynx: 112, mirrorqueen: 290, dreameater: 110, stardust: 140, nightcap: 150, nocturne: 175, eclipse: 200, longnight: 300, bellnoir: 300, phantom: 240 };
 
 // id の絵を描く（足元が原点）。見つからなければ楕円
 export function drawEnemyArt(g, id, t, ws, color) {

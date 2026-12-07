@@ -179,3 +179,17 @@ legend { padding: 0 8px; font-weight: 800; color: #ffe9a8; }
 .story.dim { opacity: 0.6; }
 .tiers li { grid-template-columns: 60px 180px 1fr; }
 .tiers li .gain { display: block; color: #9fe8b0; font-size: 12px; margin-top: 2px; }
+
+/* クエストボードの地域のタブ（A・D） */
+.board-left { display: flex; flex-direction: column; gap: 8px; min-height: 0; width: 450px; flex: none; }
+.board-left .menu { flex: 1; min-height: 0; }
+.region-tabs { display: flex; gap: 6px; }
+.region-tabs i { position: relative; flex: 1; font-style: normal; text-align: center; padding: 6px 0; border-radius: 10px; border: 2px solid color-mix(in srgb, var(--c) 45%, transparent); color: var(--c); font-weight: 800; font-size: 16px; cursor: pointer; background: rgba(20,12,44,0.6); }
+.region-tabs i.on { background: color-mix(in srgb, var(--c) 30%, rgba(20,12,44,0.8)); border-color: var(--c); color: #fff; box-shadow: 0 0 12px color-mix(in srgb, var(--c) 50%, transparent); }
+.region-tabs i b { position: absolute; top: -6px; right: -2px; font-size: 11px; color: #9fe8b0; }
+
+/* ナイトメアログの埋まり具合 */
+.log-sum { display: flex; flex-wrap: wrap; gap: 14px; align-items: baseline; margin: 0 0 8px; padding: 8px 12px; border-radius: 10px; background: rgba(40,28,80,0.6); color: #cfc4ff; font-size: 14px; }
+.log-sum b { color: #fff; font-size: 18px; }
+.log-sum.full { background: rgba(255,209,102,0.16); border: 1px solid rgba(255,209,102,0.6); }
+.log-sum em { font-style: normal; color: #ffd166; font-weight: 800; }

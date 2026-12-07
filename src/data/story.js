@@ -126,6 +126,43 @@ export const SCENES = {
       { who: 'bell', text: '連戦の奥には、まだ名前のない悪夢がいるって。……気をつけてね。' },
     ],
   },
+  r7h1_before: {
+    region: 7,
+    enemy: 'bellnoir',
+    lines: [
+      { who: 'bell', text: 'この音……宿の鐘と同じ形。でも、鳴るたびに朝が遠のく鐘。' },
+      { who: 'grant', text: '鐘は打つ物だ。打ち返してやれ。' },
+      { who: 'enemy:bellnoir', text: 'ゴーン……。ねむれ、ねむれ。朝の鐘など、鳴らなくていい。' },
+    ],
+  },
+  r7h1_after: {
+    region: 7,
+    enemy: 'bellnoir',
+    lines: [
+      { who: 'enemy:bellnoir', text: '……ひびが入った。わたしの音は、もう夜を延ばせない。' },
+      { who: 'bell', text: '黒い鐘は、朝が来るのがこわい人が鳴らしていたのね。……ありがとう。' },
+    ],
+  },
+  r7h2_before: {
+    region: 7,
+    enemy: 'phantom',
+    lines: [
+      { who: 'mimi', text: 'いちばん底に、あなたと同じ形の影がいる。ログにも名前がないの。' },
+      { who: 'enemy:phantom', text: '……。' },
+      { who: 'drifter', text: '……。' },
+      { who: 'mimi', text: 'あなたの技を全部まねてくる。見切って、パリィして。' },
+    ],
+  },
+  r7end: {
+    region: 7,
+    enemy: 'phantom',
+    lines: [
+      { who: 'enemy:phantom', text: '……悪夢を見切るたびに、ここに影が残っていた。それが、わたし。' },
+      { who: 'mimi', text: 'ファントム。ログの最後の名前、書けたよ。' },
+      { who: 'grant', text: 'いい腕だ。もう鍛える物は残ってないかもな。' },
+      { who: 'bell', text: 'おかえり、ドリフター。今夜は、ゆっくり眠ってね。' },
+    ],
+  },
   ending: {
     region: 0,
     dawn: true,

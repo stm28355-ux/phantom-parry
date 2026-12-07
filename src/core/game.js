@@ -95,11 +95,12 @@ function scenesBefore(questId) {
   const out = [];
   if (quest.id === region.quests[0].id) out.push(`r${region.id}start`);
   if (quest.battles.some((b) => ENEMIES_FINAL.has(b))) out.push('final_before');
+  out.push(`${quest.id}_before`); // 依頼ごとの場面（裏ボス）。SCENES に無ければ出ない
   return out;
 }
 function scenesAfter(questId) {
   const { region, quest } = findQuest(questId);
-  if (quest.id !== region.quests[region.quests.length - 1].id) return [];
+  if (quest.id !== region.quests[region.quests.length - 1].id) return [`${quest.id}_after`];
   return quest.battles.some((b) => ENEMIES_FINAL.has(b)) ? ['final_after', 'ending'] : [`r${region.id}end`];
 }
 export function pendingScenes(g, questId, when) {
