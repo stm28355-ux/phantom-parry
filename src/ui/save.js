@@ -2,7 +2,7 @@
 import { migrate } from '../core/game.js';
 import { makePreset, PRESETS } from '../core/presets.js';
 
-// テストモード：URL の後ろに ?test=名前（start・r1mid・r1boss・r2・r2boss・r2clear・r3・r3boss・r3clear・r4・r4boss・r4clear・r5・r5boss・r5clear）。ふつうの記録には触らない
+// テストモード：URL の後ろに ?test=名前（start・r1mid・r1boss・r2・r2boss・r2clear・r3・r3boss・r3clear・r4・r4boss・r4clear・r5・r5boss・r5clear・r6・r6boss・r6clear）。ふつうの記録には触らない
 export const TEST = (() => {
   try {
     const t = new URLSearchParams(location.search).get('test');

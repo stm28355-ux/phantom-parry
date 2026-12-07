@@ -191,6 +191,41 @@ export const REGIONS = [
       },
     ],
   },
+  {
+    id: 6,
+    name: 'ラストドリーム',
+    dream: '悪夢の芯',
+    material: 'night_sand',
+    bossMat: 'night_core',
+    color: '#9a7af0',
+    quests: [
+      {
+        id: 'r6q1', name: '夢のほころび', text: '夢と夢のさかいがほつれて、これまでの夢がまざりこんでいる。夜の歌が聞こえる。',
+        battles: ['dreameater', 'stardust', 'dreameater', 'nocturne'],
+        medals: [{ kind: 'nohit' }, { kind: 'parry', n: 9 }, { kind: 'time', sec: 390 }],
+      },
+      {
+        id: 'r6q2', name: '欠けた月の道', text: '月が欠けたまま戻らない道。影の騎士が、光をのみこんでいる。',
+        battles: ['stardust', 'nightcap', 'stardust', 'eclipse'],
+        medals: [{ kind: 'nohit' }, { kind: 'parry', n: 9 }, { kind: 'time', sec: 390 }],
+      },
+      {
+        id: 'r6q3', name: '眠りの底の湖', text: '底の見えない湖。夜の歌がゆがんで、荒ぶっている。',
+        battles: ['nightcap', 'dreameater', 'nocturne_x'],
+        medals: [{ kind: 'nohit' }, { kind: 'parry', n: 10 }, { kind: 'time', sec: 420 }],
+      },
+      {
+        id: 'r6q4', name: '朝の来ない丘', text: '朝が来るはずの丘に、影の騎士が荒ぶって立っている。',
+        battles: ['dreameater', 'nightcap', 'stardust', 'eclipse_x'],
+        medals: [{ kind: 'nohit' }, { kind: 'parry', n: 10 }, { kind: 'time', sec: 420 }],
+      },
+      {
+        id: 'r6q5', name: 'ロングナイト', text: '悪夢の芯。夜を終わらせたくない気持ちが、ひとつの形になっている。',
+        battles: ['stardust', 'nightcap', 'dreameater', 'longnight'],
+        medals: [{ kind: 'nohit' }, { kind: 'parry', n: 12 }, { kind: 'time', sec: 540 }],
+      },
+    ],
+  },
 ];
 
 // 素材の名前（画面に出す）
@@ -215,6 +250,11 @@ export const MATERIALS = {
   jester_bell: { name: '道化の鈴', region: 5 },
   lynx_glass: { name: 'ガラスの瞳', region: 5 },
   queen_tiara: { name: '女王のティアラ', region: 5 },
+  night_sand: { name: '夜の砂', region: 6 },
+  nocturne_wing: { name: 'ノクターンの翅', region: 6 },
+  eclipse_ring: { name: '日食の輪', region: 6 },
+  night_core: { name: '夜の芯', region: 6 },
+  dawn_shard: { name: 'ドーンシャード', region: 0 },
 };
 
 // 敵を倒したときの素材（運なし：決まった物が決まった数）
@@ -259,6 +299,14 @@ export const DROPS = {
   twinjester_x: { jester_bell: 2 },
   glasslynx_x: { lynx_glass: 2 },
   mirrorqueen: { queen_tiara: 2 },
+  dreameater: { night_sand: 2 },
+  stardust: { night_sand: 2 },
+  nightcap: { night_sand: 2 },
+  nocturne: { nocturne_wing: 1 },
+  eclipse: { eclipse_ring: 1 },
+  nocturne_x: { nocturne_wing: 2 },
+  eclipse_x: { eclipse_ring: 2 },
+  longnight: { night_core: 2 },
 };
 
 export function findQuest(id) {

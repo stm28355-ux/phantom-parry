@@ -44,6 +44,14 @@ export const ARMOR = {
     name: '鏡の鎧', region: 5, weight: 'heavy', text: 'HP＋82・ディフェンス＋11・スピード−7・ガードで受ける量 −12%（重い）',
     mod: { hp: 82, def: 11, spd: -7, tune: { guardMul: -0.12 } }, cost: { mirror_silver: 6, jester_bell: 2 },
   },
+  night_cloak: {
+    name: '夜のマント', region: 6, weight: 'light', text: 'HP＋48・スピード＋15・ディフェンス＋5（軽い）',
+    mod: { hp: 48, spd: 15, def: 5 }, cost: { night_sand: 6, nocturne_wing: 1 },
+  },
+  star_plate: {
+    name: '星の鎧', region: 6, weight: 'heavy', text: 'HP＋100・ディフェンス＋13・スピード−8・ガードで受ける量 −14%（重い）',
+    mod: { hp: 100, def: 13, spd: -8, tune: { guardMul: -0.14 } }, cost: { night_sand: 6, nocturne_wing: 2 },
+  },
 };
 
 export const ACCS = {
@@ -126,5 +134,21 @@ export const ACCS = {
   queen_mirror: {
     name: '女王の手鏡', region: 5, text: '自分の番の技 ＋1、そのかわりディフェンス −6',
     mod: { def: -6, tune: { actionsAdd: 1 } }, cost: { lynx_glass: 2, queen_tiara: 1 },
+  },
+  sleep_cap: {
+    name: 'ナイトキャップ', region: 6, text: 'パリィの幅 前後 ＋10ms・ジャストステップの幅 届く前 ＋10ms',
+    mod: { tune: { parryEarly: 10, parryLate: 10, stepEarly: 10 } }, cost: { night_sand: 4, eclipse_ring: 1 },
+  },
+  shooting_pin: {
+    name: '流れ星のピン', region: 6, text: 'カットインの TP −15%',
+    mod: { tune: { cutTpMul: -0.15 } }, cost: { night_sand: 4, eclipse_ring: 1 },
+  },
+  baku_charm: {
+    name: '夢喰いのお守り', region: 6, text: 'リンクとジャストステップで たまる TP ＋2',
+    mod: { tune: { tpLink: 2, tpJust: 2 } }, cost: { eclipse_ring: 2 },
+  },
+  long_glass: {
+    name: '長い夜の砂時計', region: 6, text: 'コンボの長さの上限 ＋1・フィナーレ ×1.3、そのかわりディフェンス −8',
+    mod: { def: -8, tune: { chainAdd: 1, finaleMul: 0.3 } }, cost: { eclipse_ring: 2, night_core: 1 },
   },
 };

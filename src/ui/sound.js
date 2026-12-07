@@ -218,6 +218,11 @@ export const sfx = {
     [1319, 1760, 2349].forEach((f, i) => tone({ at: at + i * 0.06, f, type: 'sine', dur: 0.35, vol: 0.07 }));
     tone({ at, f: 660, f2: 990, type: 'triangle', dur: 0.3, vol: 0.05 });
   },
+  // 傾き：低くうなる
+  tilt(at) {
+    tone({ at, f: 110, f2: 82, type: 'sine', dur: 0.9, vol: 0.09, attack: 0.2 });
+    noise({ at, dur: 0.8, vol: 0.08, f: 300, f2: 160, q: 0.6, type: 'lowpass' });
+  },
   // 割り込み：短い警告（2回）
   alarm(at) {
     tone({ at, f: 1245, type: 'square', dur: 0.07, vol: 0.06 });

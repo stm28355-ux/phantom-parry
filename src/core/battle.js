@@ -297,25 +297,33 @@ export function planChain(st, t0, commit) {
   const n = chainLength(st);
   let cursor = t0 + 600;
   const arts = [];
+  // 仕掛けは敵ごと。段（phase）の gim で変えられる（ラスボス）
+  const G = P.gim ? { ...e.def, ...P.gim } : e.def;
+  const on = (g) => !!g && rot % g.every === g.every - 1;
   for (let i = 0; i < n; i++) {
     const entry = normEntry(P.rotation[rot % P.rotation.length]);
-    // まどろみ：決まった番目のアーツは、札が眠って（伏せて）始まるまで見えない
-    const sleep = !!e.def.drowse && rot % e.def.drowse.every === e.def.drowse.every - 1;
-    const sway = e.def.sway && rot % e.def.sway.every === e.def.sway.every - 1 ? (Math.floor(rot / e.def.sway.every) % 2 ? 1 : -1) : 0;
-    // 時の鐘：決まった番目のアーツの後、最後の当たりから チク・タク・ゴーン の3拍目にスラムが落ちる
-    const chime = !!e.def.chime && rot % e.def.chime.every === e.def.chime.every - 1;
-    // 吹雪：決まった番目のアーツは、列の奥の半分が雪で見えない（近くに来るまで、どの列か分からない）
-    const blizzard = !!e.def.blizzard && rot % e.def.blizzard.every === e.def.blizzard.every - 1;
-    // 鏡：決まった番目のアーツの間は、左右（A・D）の向きが逆になる
-    const mirror = !!e.def.mirror && rot % e.def.mirror.every === e.def.mirror.every - 1;
+    // 仕掛けは1つのアーツに1つだけ（重なったら前の方）。決まった番目のアーツに付く
+    const pick = ['drowse', 'sway', 'chime', 'blizzard', 'mirror', 'tilt'].find((k) => on(G[k]));
+    // まどろみ：札が眠って（伏せて）始まるまで見えない
+    const sleep = pick === 'drowse';
+    // 船の揺れ：溜めの途中で床が傾き1列流される（向きは交互）
+    const sway = pick === 'sway' ? (Math.floor(rot / G.sway.every) % 2 ? 1 : -1) : 0;
+    // 時の鐘：アーツの後、最後の当たりから チク・タク・ゴーン の3拍目にスラムが落ちる
+    const chime = pick === 'chime';
+    // 吹雪：列の奥の半分が雪で見えない（近くに来るまで、どの列か分からない）
+    const blizzard = pick === 'blizzard';
+    // 鏡：アーツの間は、左右（A・D）の向きが逆になる
+    const mirror = pick === 'mirror';
+    // 傾き：アーツの間、画面が傾く（向きは交互。見え方だけ）
+    const tilt = pick === 'tilt' ? (Math.floor(rot / G.tilt.every) % 2 ? 1 : -1) : 0;
     rot++;
-    const a = buildArt(st, entry, i, cursor, { sleep, sway, chime, blizzard, mirror });
+    const a = buildArt(st, entry, i, cursor, { sleep, sway, chime, blizzard, mirror, tilt, G });
     arts.push(a);
     cursor = a.next;
   }
   // 割り込み：決まった番目の敵の番の後、次の自分の番の途中に1つ攻撃が来る
   const turnNo = e.turnNo || 0;
-  const I = P.interrupt || e.def.interrupt; // 段ごとに変えられる
+  const I = P.interrupt || G.interrupt; // 段ごとに変えられる
   const intr = I && turnNo % I.every === I.every - 1 ? I.art : null;
   if (commit) {
     if (ph !== e.phase) {
@@ -362,7 +370,7 @@ function buildArt(st, entry, i, cursor, fl = {}) {
   if (fl.chime) {
     const T0 = Math.max(...hits.map((h) => h.T));
     const T = T0 + 2 * st.tune.chimeBeat;
-    hits.push({ j: hits.length, kind: 'slam', spec: 'all', pow: e.def.chime.pow ?? 1.2, launch: T - travel, T, lanes: [0, 1, 2], outcome: null, chime: true });
+    hits.push({ j: hits.length, kind: 'slam', spec: 'all', pow: (fl.G || e.def).chime.pow ?? 1.2, launch: T - travel, T, lanes: [0, 1, 2], outcome: null, chime: true });
   }
   const last = Math.max(...hits.map((h) => h.T));
   const gap = entry.gap ?? A.gap ?? 0;
@@ -377,6 +385,7 @@ function buildArt(st, entry, i, cursor, fl = {}) {
     chime: !!fl.chime,
     blizzard: !!fl.blizzard,
     mirror: !!fl.mirror,
+    tilt: fl.tilt || 0,
     fakes: hits.some((h) => h.fake),
     swayAt: fl.sway ? release - 450 : null,
     start: cursor,
@@ -797,7 +806,7 @@ export function omen(st) {
   const read = readCount(st);
   // 割り込みの札は伏せない（いつも見える）
   const intrCard = (id, now) => ({
-    id, name: ARTS[id].name, kind: ARTS[id].kind, kinds: [ARTS[id].kind], sway: 0, chime: false, blizzard: false, mirror: false, intr: true,
+    id, name: ARTS[id].name, kind: ARTS[id].kind, kinds: [ARTS[id].kind], sway: 0, chime: false, blizzard: false, mirror: false, tilt: 0, intr: true,
     face: st.seen.has(id) ? 'known' : 'unknown', gap: false, now,
   });
   const cards = arts.map((a, i) => ({
@@ -809,6 +818,7 @@ export function omen(st) {
     chime: !!a.chime,
     blizzard: !!a.blizzard,
     mirror: !!a.mirror,
+    tilt: a.tilt || 0,
     fakes: !!a.fakes,
     intr: false,
     face: i >= read ? 'veil' : a.sleep && !(st.turn?.kind === 'enemy' && st.t >= a.start) ? 'sleep' : st.seen.has(a.id) ? 'known' : 'unknown',

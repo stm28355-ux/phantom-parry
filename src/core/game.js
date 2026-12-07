@@ -3,8 +3,10 @@
 
 import { ENEMIES } from '../data/enemies.js';
 import { REGIONS, DROPS, findQuest } from '../data/regions.js';
+import { SCENES } from '../data/story.js';
 import { SKILL_TREE } from '../data/skills.js';
 import { ARMOR, ACCS } from '../data/gear.js';
+const ENEMIES_FINAL = new Set(Object.keys(ENEMIES).filter((k) => ENEMIES[k].final));
 
 export const SAVE_VERSION = 1;
 export const LEVEL_CAP = 40;
@@ -24,6 +26,8 @@ export function newGame() {
     seen: [],
     regions: [1],
     met: [], // 戦った敵（ナイトメアログに出す）
+    scenes: [], // 見た場面（物語）
+    dawn: false, // ラスボスを倒した（ドーンシャード・段7・裏が開く）
     stats: { playMs: 0, just: 0, parry: 0, breaks: 0, maxCombo: 0, wins: 0 },
   };
 }
@@ -56,6 +60,7 @@ export function migrate(raw) {
     regions: Array.isArray(raw.regions) && raw.regions.length ? raw.regions : [1],
     stats: { ...g.stats, ...(raw.stats || {}) },
     met: Array.isArray(raw.met) ? raw.met : metFromQuests(raw.quests || {}),
+    scenes: Array.isArray(raw.scenes) ? raw.scenes : scenesFromQuests(raw.quests || {}),
     test: raw.test || null,
   });
 }
@@ -68,6 +73,38 @@ function openRegions(g) {
     if (next && g.quests[last.id]?.cleared && !g.regions.includes(next.id)) g.regions.push(next.id);
   }
   return g;
+}
+
+// 古い記録の「見た場面」：クリアした依頼の分は見たことにする（遊び直しで急に出ない）
+function scenesFromQuests(quests) {
+  const out = [];
+  for (const R of REGIONS) {
+    if (quests[R.quests[0].id]?.cleared) out.push(...scenesBefore(R.quests[0].id));
+    if (quests[R.quests[R.quests.length - 1].id]?.cleared) out.push(...scenesAfter(R.quests[R.quests.length - 1].id));
+  }
+  return out.filter((id) => SCENES[id]);
+}
+
+// 依頼の前と後の場面（まだ見ていない物だけ、出す順に）
+function scenesBefore(questId) {
+  const { region, quest } = findQuest(questId);
+  const out = [];
+  if (quest.id === region.quests[0].id) out.push(`r${region.id}start`);
+  if (quest.battles.some((b) => ENEMIES_FINAL.has(b))) out.push('final_before');
+  return out;
+}
+function scenesAfter(questId) {
+  const { region, quest } = findQuest(questId);
+  if (quest.id !== region.quests[region.quests.length - 1].id) return [];
+  return quest.battles.some((b) => ENEMIES_FINAL.has(b)) ? ['final_after', 'ending'] : [`r${region.id}end`];
+}
+export function pendingScenes(g, questId, when) {
+  const ids = when === 'before' ? scenesBefore(questId) : scenesAfter(questId);
+  return ids.filter((id) => SCENES[id] && !(g.scenes || []).includes(id));
+}
+export function markScene(g, id) {
+  g.scenes ||= [];
+  if (!g.scenes.includes(id)) g.scenes.push(id);
 }
 
 // 古い記録の「会った敵」：クリアした依頼の敵
@@ -256,6 +293,10 @@ export function finishQuest(g, s) {
   if (quest.id === last.id && region.unlock && !g.weapons[region.unlock]) {
     g.weapons[region.unlock] = { tier: 1, stars: 1 };
     out.newWeapon = region.unlock;
+  }
+  if (quest.id === last.id && quest.battles.some((b) => ENEMIES_FINAL.has(b)) && !g.dawn) {
+    g.dawn = true; // ラスボスを倒した
+    out.dawn = true;
   }
   if (quest.id === last.id) {
     const next = REGIONS.find((r) => r.id === region.id + 1);

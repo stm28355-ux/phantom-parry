@@ -9,7 +9,9 @@ import { startSortie, battlePlayer, afterBattle, finishQuest, questOpen, expToNe
 import { loadGame, saveGame, hasSave, TEST, TEST_NAME } from './save.js';
 import { WEAPON_ORDER, TIER_MAX, tierCost, tierOpen, canForge, forge, setStars, tierMul } from '../core/game.js';
 import { SKILL_TREE } from '../data/skills.js';
-import { recordBattle } from '../core/game.js';
+import { recordBattle, pendingScenes, markScene } from '../core/game.js';
+import { SCENES, PEOPLE } from '../data/story.js';
+import { drawPerson, drawSceneBg } from './people-art.js';
 import { nextSkill, learnSkill, resetSkills, playerFor, equipWeapon, canCraft, craft, equipArmor, equipAcc } from '../core/game.js';
 import { ARMOR, ACCS } from '../data/gear.js';
 import { createHammer, hammerInput, hammerAdvance, hammerResult } from '../core/hammer.js';
@@ -49,7 +51,7 @@ let G = null; // 冒険の記録
 let SORTIE = null; // いまの出撃
 let HM = null; // いまの打ち
 let settingsFrom = 'title';
-const SCREENS = ['title', 'settings', 'pause', 'result', 'base', 'board', 'forge', 'hres', 'skills', 'log', 'equip'];
+const SCREENS = ['title', 'settings', 'pause', 'result', 'base', 'board', 'forge', 'hres', 'skills', 'log', 'equip', 'scene'];
 function show(name) {
   if (name === 'settings' && (screen === 'title' || screen === 'base')) settingsFrom = screen;
   screen = name;
@@ -200,6 +202,7 @@ function cues(bt) {
     B.cued.add(a);
     const s = Math.max(a.start, bt);
     if (a.mirror) sfx.mirror(audioAt(a.start, bt));
+    if (a.tilt) sfx.tilt(audioAt(a.start - 300, bt));
     if (a.intr) sfx.alarm(audioAt(a.start, bt));
     const color = { thrust: 1, sweep: 0.9, wave: 0.75, slam: 0.6, grab: 1.15, lowgrab: 0.68 }[a.kind] ?? 1;
     sfx.windup(audioAt(s, bt), (a.release - s) / 1000 / B.speed, color);
@@ -445,6 +448,13 @@ function frame(now) {
       if (bt >= a.start && bt < a.swayAt) tilt = a.sway * 0.035 * Math.min(1, (bt - a.start) / Math.max(1, a.swayAt - a.start));
       else if (bt >= a.swayAt && bt < a.swayAt + 500) tilt = a.sway * 0.035 * (1 - (bt - a.swayAt) / 500);
     }
+  // 傾き（地域6）：アーツの間、画面がゆっくり傾いて戻る（見え方だけ）
+  if (st.turn?.kind === 'enemy')
+    for (const a of st.turn.arts) {
+      if (!a.tilt || bt < a.start - 300 || bt > a.last + 400) continue;
+      const k = Math.min(1, (bt - a.start + 300) / 500, (a.last + 400 - bt) / 400);
+      tilt += a.tilt * 0.075 * k * (1 + 0.15 * Math.sin(bt / 260));
+    }
   if (tilt) {
     g.translate(640, 620);
     g.rotate(tilt);
@@ -531,6 +541,7 @@ function showResult() {
       menu = [['again', 'もう一度', 'J'], ['leave', '拠点へもどる', '2回押す']];
     } else {
       const quest = findQuest(SORTIE.questId);
+      B.after = pendingScenes(G, SORTIE.questId, 'after');
       const out = finishQuest(G, SORTIE);
       saveGame(G);
       title = '依頼クリア！';
@@ -554,6 +565,67 @@ function showResult() {
   focusFirst($('result'));
 }
 
+// ── 物語の場面 ──
+let SC = null; // { ids, i, line, done, t0 }
+function playScenes(ids, done) {
+  SC = { ids, i: 0, line: 0, done, t0: performance.now() };
+  show('scene');
+  sceneLine();
+  requestAnimationFrame(sceneFrame);
+}
+function sceneNow() {
+  return SCENES[SC.ids[SC.i]];
+}
+function sceneLine() {
+  const sc = sceneNow();
+  const L = sc.lines[SC.line];
+  const P = L.who.startsWith('enemy:') ? { name: ENEMIES[L.who.slice(6)].name, role: '夢のあるじ' } : PEOPLE[L.who];
+  $('scene-who').textContent = P.name;
+  $('scene-role').textContent = P.role;
+  $('scene-line').textContent = L.text;
+  const total = SC.ids.reduce((n, id) => n + SCENES[id].lines.length, 0);
+  const at = SC.ids.slice(0, SC.i).reduce((n, id) => n + SCENES[id].lines.length, 0) + SC.line + 1;
+  $('scene-count').textContent = `${at} / ${total}`;
+  SC.lineAt = performance.now();
+}
+function sceneFrame(now) {
+  if (screen !== 'scene' || !SC) return;
+  const sc = sceneNow();
+  const R = REGIONS.find((r) => r.id === sc.region);
+  const t = now - SC.t0;
+  drawSceneBg($('scene-art').getContext('2d'), sc, t, R?.color, sc.enemy ? ENEMIES[sc.enemy].color : null);
+  const L = sc.lines[SC.line];
+  drawPerson($('scene-face').getContext('2d'), L.who, t, L.who.startsWith('enemy:') ? ENEMIES[L.who.slice(6)].color : null);
+  requestAnimationFrame(sceneFrame);
+}
+function sceneKey(e) {
+  if (e.repeat || !SC) return;
+  if (['KeyJ', 'Enter', 'Space'].includes(e.code)) {
+    e.preventDefault();
+    if (performance.now() - SC.lineAt < 250) return; // 押しっぱなしで飛ばない
+    sfx.menu();
+    markScene(G, SC.ids[SC.i]);
+    SC.line++;
+    if (SC.line >= sceneNow().lines.length) {
+      SC.line = 0;
+      SC.i++;
+    }
+    if (SC.i >= SC.ids.length) return endScenes();
+    sceneLine();
+  } else if (['KeyK', 'Escape'].includes(e.code)) {
+    e.preventDefault();
+    sfx.menu();
+    endScenes();
+  }
+}
+function endScenes() {
+  for (const id of SC.ids) markScene(G, id);
+  saveGame(G);
+  const done = SC.done;
+  SC = null;
+  done();
+}
+
 // ── キー ──
 const down = new Set(); // いま押しているキー（止めた後につづけるときに見る）
 let resultAt = 0;
@@ -562,6 +634,10 @@ addEventListener('keydown', (e) => {
   initAudio();
   if (screen === 'hammer' && HM) {
     hammerKey(e, true);
+    return;
+  }
+  if (screen === 'scene') {
+    sceneKey(e);
     return;
   }
   if (screen === 'battle' && B) {
@@ -654,6 +730,7 @@ function menuKey(e) {
   } else if (['KeyK', 'Escape'].includes(e.code)) {
     e.preventDefault();
     if (screen === 'pause') resume();
+    else if (screen === 'result' && B?.after?.length) act('home');
     else if (screen === 'result' && (!B?.sortie || B.next === 'clear' || !SORTIE)) quitBattle();
     else if (screen === 'board' || screen === 'forge' || screen === 'skills' || screen === 'log' || screen === 'equip') {
       sfx.menu();
@@ -682,6 +759,10 @@ function act(a, btn) {
     if (B?.sortie && SORTIE) startSortieBattle();
     else if (B) startBattle(B.enemyId, B.from, { def: B.def, player: B.player });
     else show('title');
+  } else if (a === 'home' && B?.after?.length) {
+    const ids = B.after;
+    quitBattle();
+    playScenes(ids, () => show('base'));
   } else if (a === 'quit' || a === 'leave' || a === 'home') quitBattle();
   else if (a === 'play') {
     G = loadGame();
@@ -745,8 +826,14 @@ function act(a, btn) {
     }
   }
   else if (a.startsWith('q:') || a.startsWith('e:')) {
-    SORTIE = startSortie(G, a.slice(2), { eliteOnly: a[0] === 'e' });
-    startSortieBattle();
+    const qid = a.slice(2);
+    const go = () => {
+      SORTIE = startSortie(G, qid, { eliteOnly: a[0] === 'e' });
+      startSortieBattle();
+    };
+    const sc = pendingScenes(G, qid, 'before');
+    if (sc.length) playScenes(sc, go);
+    else go();
   } else startBattle(a, screen === 'base' ? 'base' : 'title');
 }
 document.addEventListener('click', (e) => {

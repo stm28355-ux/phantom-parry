@@ -597,6 +597,24 @@ export function drawOmen(g, st, t) {
       swapIcon(g, 0, 0, 9, '#e6e0ff');
       g.restore();
     }
+    if (c.tilt && c.face !== 'veil') {
+      // 傾き：画面が傾く（傾いた四角）
+      g.save();
+      g.translate(x + 17, y + 15);
+      g.fillStyle = 'rgba(40,20,70,0.94)';
+      g.beginPath();
+      g.arc(0, 0, 14, 0, Math.PI * 2);
+      g.fill();
+      g.rotate(0.35 * c.tilt);
+      g.strokeStyle = '#d9b8ff';
+      g.lineWidth = 2.2;
+      g.strokeRect(-7, -5, 14, 10);
+      g.beginPath();
+      g.moveTo(-9, 8);
+      g.lineTo(9, 8);
+      g.stroke();
+      g.restore();
+    }
     if (c.intr) {
       // 割り込み：自分の番に来る（桃色の縁と稲妻）
       g.save();
