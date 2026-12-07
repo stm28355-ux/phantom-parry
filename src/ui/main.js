@@ -22,6 +22,7 @@ import { loadSettings, saveSettings, battleTune, DEFAULTS, SPEEDS } from './sett
 import { initAudio, setVolume, sfx, audioNow, suspendAudio, resumeAudio } from './sound.js';
 import { drawBattle, drawBackground, drawVignette, newView, laneX, OUT_UI, W, H, font, KUI, HOW_TEXT } from './draw.js';
 import { VERSION } from '../version.js';
+import { pushFx } from './fx.js';
 
 const LAG = 20;
 const S = loadSettings();
@@ -247,19 +248,20 @@ function showOutcome(out, t, dmg) {
   if (out === 'hit') {
     V.playerFlash = t;
     shake(t, 8);
-    V.bursts.push({ x: V.px, y: 540, t0: t, color: '#ff6b7a' });
+    pushFx(V, 'hurt', t, { x: V.px, y: 540 });
     pop(`-${dmg}`, V.px, PLAYER_Y, '#ff6b7a', 30, 800, t);
   } else if (out === 'guard') {
     V.braceT = t;
+    pushFx(V, 'guard', t, { x: V.px, y: 520 });
     pop(`ガード -${dmg}`, V.px, PLAYER_Y, ui.color, 22, 800, t);
   } else {
     pop(ui.text, V.px, PLAYER_Y, ui.color, out === 'step' ? 20 : 28, 800, t);
     if (out === 'parry') {
       V.parryT = t;
-      V.bursts.push({ x: V.px, y: 520, t0: t, color: '#7fe8ff' });
+      pushFx(V, 'parry', t, { x: V.px, y: 500 });
       shake(t, 4, 120);
     }
-    if (out === 'just') V.bursts.push({ x: V.px, y: 540, t0: t, color: '#ffe27a' });
+    if (out === 'just') pushFx(V, 'just', t, { x: V.px });
   }
 }
 
@@ -315,13 +317,14 @@ function handleEvents(bt) {
       case 'techHit':
         V.enemyFlash = ev.t;
         sfx.techHit(ev.dmg >= 25);
-        if (ev.w !== 'bow') V.slashes.push({ t0: ev.t, ang: ev.w === 'lance' ? 0.1 : ((ev.t * 7) % 3) - 1.5, color: ev.w ? WEAPONS[ev.w].color : '#ffd166' });
         V.popN = (V.popN || 0) + 1;
+        pushFx(V, 'impact', ev.t, { w: ev.w, big: ev.dmg >= 25, x: 640 + ((V.popN % 3) - 1) * 18, y: ENEMY_Y + 30 + ((V.popN % 2) - 0.5) * 16, ang: V.popN % 2 ? -0.5 : 0.4 });
         pop(String(ev.dmg), 640 + ((V.popN % 5) - 2) * 36, ENEMY_Y + ((V.popN % 2) * 14), st.enemy.broken ? '#ffb347' : '#ffffff', ev.w ? 26 : 40);
         shake(ev.t, ev.w ? 2 : 10, 140);
         break;
       case 'link':
         sfx.link();
+        pushFx(V, 'link', ev.t, { x: 640, y: 230, sw: ev.sw });
         pop(ev.sw ? 'スイッチ' : 'リンク', V.px + 84, 470, '#ffe9a8', 18, 500);
         break;
       case 'linkMiss':
@@ -332,6 +335,7 @@ function handleEvents(bt) {
         sfx.cut();
         V.enemyFlash = ev.t;
         V.lastW = ev.w;
+        pushFx(V, 'cut', ev.t, { w: ev.w, x: 640, y: ENEMY_Y + 30 });
         V.cut = { t: ev.t, w: ev.w, heal: !!WEAPONS[ev.w].cut.find((c) => c.name === ev.name)?.heal };
         pop(`${ev.name} ${ev.dmg}`, 640, ENEMY_Y, '#ffd166', 26);
         pop(`ブレイク ＋${ev.brk}`, 640, ENEMY_Y + 32, '#fff3b0', 18);
@@ -341,7 +345,7 @@ function handleEvents(bt) {
         V.enemyFlash = ev.t;
         sfx.counter(ev.combo);
         pop(ev.combo >= 5 ? `カウンター ${ev.dmg}` : String(ev.dmg), 640, ENEMY_Y - 20, ev.combo >= 10 ? '#7fe8ff' : '#dff8ff', 22 + Math.min(20, ev.combo), 1000);
-        V.slashes.push({ t0: ev.t, ang: -0.6, color: '#7fe8ff' });
+        pushFx(V, 'impact', ev.t, { w: 'counter', big: ev.combo >= 10, x: 640, y: ENEMY_Y + 30 });
         if (ev.combo >= 10) shake(ev.t, 6 + ev.combo / 3, 260);
         break;
       case 'fake':
@@ -361,11 +365,13 @@ function handleEvents(bt) {
         break;
       case 'break':
         sfx.brk();
+        pushFx(V, 'brk', ev.t, { x: 640, y: ENEMY_Y + 30 });
         V.banner = { text: 'ブレイク！', color: '#ffd166', t0: ev.t, dur: 900 };
         shake(ev.t, 12, 300);
         break;
       case 'finale':
         sfx.finale();
+        pushFx(V, 'finale', ev.t, { x: V.px });
         V.banner = { text: 'フィナーレ', color: '#ffd166', t0: ev.t, dur: 1100 };
         break;
       case 'phase':
@@ -373,10 +379,12 @@ function handleEvents(bt) {
         break;
       case 'win':
         V.resT = ev.t;
+        pushFx(V, 'win', ev.t, { x: 640, y: ENEMY_Y + 30 });
         sfx.win();
         break;
       case 'lose':
         V.resT = ev.t;
+        pushFx(V, 'lose', ev.t, {});
         sfx.lose();
         break;
     }

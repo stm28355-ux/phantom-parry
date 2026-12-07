@@ -6,6 +6,7 @@ import { WEAPONS, rangeMul, branchOf } from '../data/weapons.js';
 import { drawScenery, drawSide } from './region-bg.js';
 import { drawEnemyArt } from './enemy-art.js';
 import { poseOf, drawDrifter, tintLayer } from './player-art.js';
+import { drawFx } from './fx.js';
 
 export const W = 1280;
 export const H = 720;
@@ -54,7 +55,7 @@ const STARS = [];
 }
 
 export function newView() {
-  return { px: laneX(1), pops: [], shots: [], slashes: [], banner: null, shake: null, enemyFlash: -1e9, playerFlash: -1e9, offsets: [], lastW: null, bursts: [] };
+  return { px: laneX(1), pops: [], shots: [], fx: [], banner: null, shake: null, enemyFlash: -1e9, playerFlash: -1e9, offsets: [], lastW: null };
 }
 
 function rr(g, x, y, w, h, r) {
@@ -317,7 +318,14 @@ export function drawEnemy(g, st, t, V) {
   g.save();
   g.translate(cx, cy + dy);
   if (e.broken || st.turn?.kind === 'stagger') g.rotate(Math.sin(t / 90) * 0.07);
-  g.scale(sc, sc);
+  // 勝ったあと：星にほどけて薄れる
+  const gone = st.result === 'win' && V.resT != null ? Math.min(1, Math.max(0, (t - V.resT - 150) / 700)) : 0;
+  if (gone >= 1) {
+    g.restore();
+    return;
+  }
+  g.scale(sc * (1 + 0.08 * gone), sc * (1 + 0.08 * gone));
+  g.globalAlpha = 1 - gone;
   // 影
   g.fillStyle = 'rgba(0,0,0,0.35)';
   g.beginPath();
@@ -1014,130 +1022,240 @@ function drawBlizzard(g, t, k) {
   g.restore();
 }
 
-function drawHitShape(g, kind, lanes, z, t, tracking) {
+export function drawHitShape(g, kind, lanes, z, t, tracking) {
   const col = KUI[kind].color;
   glow(g, col, 18);
   g.fillStyle = col;
   g.strokeStyle = col;
   g.lineCap = 'round';
+  g.lineJoin = 'round';
   switch (kind) {
     case 'thrust':
+      // 夢の水晶の針：光の粒を引いて飛ぶ
       for (const l of lanes) {
         const p = proj(l - 1, z);
-        const back = proj(l - 1, Math.min(1, z + 0.09));
-        const y = p.y - 40 * p.s;
-        g.globalAlpha *= 0.5;
-        g.lineWidth = 8 * p.s;
+        const s = p.s;
+        const y = p.y - 40 * s;
+        g.save();
+        g.globalAlpha *= 0.55;
+        for (let i = 1; i <= 4; i++) {
+          const q = proj(l - 1, Math.min(1, z + i * 0.025));
+          g.beginPath();
+          g.arc(q.x, q.y - 40 * q.s, (6 - i) * q.s, 0, Math.PI * 2);
+          g.fill();
+        }
+        g.restore();
+        const halo = g.createRadialGradient(p.x, y, 0, p.x, y, 36 * s);
+        halo.addColorStop(0, 'rgba(111,227,255,0.45)');
+        halo.addColorStop(1, 'rgba(111,227,255,0)');
+        g.fillStyle = halo;
         g.beginPath();
-        g.moveTo(back.x, back.y - 40 * back.s);
-        g.lineTo(p.x, y);
-        g.stroke();
-        g.globalAlpha *= 2;
+        g.arc(p.x, y, 36 * s, 0, Math.PI * 2);
+        g.fill();
+        const cg = g.createLinearGradient(p.x - 13 * s, 0, p.x + 13 * s, 0);
+        cg.addColorStop(0, col);
+        cg.addColorStop(0.5, '#e8fbff');
+        cg.addColorStop(1, '#3fb6e0');
+        g.fillStyle = cg;
         g.beginPath();
-        g.moveTo(p.x, y - 26 * p.s);
-        g.lineTo(p.x + 13 * p.s, y);
-        g.lineTo(p.x, y + 26 * p.s);
-        g.lineTo(p.x - 13 * p.s, y);
+        g.moveTo(p.x, y - 28 * s);
+        g.lineTo(p.x + 13 * s, y);
+        g.lineTo(p.x, y + 28 * s);
+        g.lineTo(p.x - 13 * s, y);
         g.closePath();
         g.fill();
+        g.strokeStyle = 'rgba(255,255,255,0.85)';
+        g.lineWidth = 1.5 * s;
+        g.beginPath();
+        g.moveTo(p.x, y - 24 * s);
+        g.lineTo(p.x, y + 24 * s);
+        g.moveTo(p.x - 10 * s, y);
+        g.lineTo(p.x + 10 * s, y);
+        g.stroke();
         g.fillStyle = '#ffffff';
         g.beginPath();
-        g.arc(p.x, y, 5 * p.s, 0, Math.PI * 2);
+        g.arc(p.x, y, 4.5 * s, 0, Math.PI * 2);
         g.fill();
         g.fillStyle = col;
       }
       break;
     case 'sweep': {
+      // 三日月の刃：まん中が太い弧に白い芯
       const lo = Math.min(...lanes) - 1;
       const hi = Math.max(...lanes) - 1;
       const a = proj(lo - 0.42, z);
       const b = proj(hi + 0.42, z);
       const m = proj((lo + hi) / 2, z);
-      g.lineWidth = 14 * m.s;
+      const s = m.s;
+      const ay = a.y - 22 * a.s;
+      const by = b.y - 22 * b.s;
+      const fg = g.createLinearGradient(0, m.y - 20 * s, 0, m.y + 20 * s);
+      fg.addColorStop(0, '#ffd2a0');
+      fg.addColorStop(1, col);
+      g.fillStyle = fg;
       g.beginPath();
-      g.moveTo(a.x, a.y - 22 * a.s);
-      g.quadraticCurveTo(m.x, m.y + 4 * m.s, b.x, b.y - 22 * b.s);
-      g.stroke();
+      g.moveTo(a.x, ay);
+      g.quadraticCurveTo(m.x, m.y + 18 * s, b.x, by);
+      g.quadraticCurveTo(m.x, m.y - 8 * s, a.x, ay);
+      g.closePath();
+      g.fill();
       g.strokeStyle = '#fff4e0';
-      g.lineWidth = 4 * m.s;
+      g.lineWidth = 3 * s;
+      g.beginPath();
+      g.moveTo(a.x + 6 * s, ay + 1 * s);
+      g.quadraticCurveTo(m.x, m.y + 7 * s, b.x - 6 * s, by + 1 * s);
       g.stroke();
+      // 端の星
+      g.fillStyle = '#fff4e0';
+      for (const [x, y] of [[a.x, ay], [b.x, by]]) {
+        g.beginPath();
+        for (let i = 0; i < 8; i++) {
+          const ang = (i * Math.PI) / 4 + t / 120;
+          const r = (i % 2 ? 2.5 : 7) * s;
+          g.lineTo(x + Math.cos(ang) * r, y + Math.sin(ang) * r);
+        }
+        g.closePath();
+        g.fill();
+      }
       break;
     }
     case 'wave': {
+      // 光の波：うねる線の下に光の帯、波の頭に泡の星
       const a = proj(-1.45, z);
       const b = proj(1.45, z);
-      g.lineWidth = 9 * a.s;
+      const s = a.s;
+      const yAt = (k) => a.y - (14 + 9 * Math.sin(k * Math.PI * 5 + t / 60)) * s;
+      const fg = g.createLinearGradient(0, a.y - 30 * s, 0, a.y);
+      fg.addColorStop(0, 'rgba(255,216,77,0.55)');
+      fg.addColorStop(1, 'rgba(255,216,77,0.05)');
+      g.fillStyle = fg;
       g.beginPath();
-      for (let i = 0; i <= 30; i++) {
-        const k = i / 30;
-        const x = a.x + (b.x - a.x) * k;
-        const y = a.y - (12 + 8 * Math.sin(k * Math.PI * 5 + t / 60)) * a.s;
-        if (i === 0) g.moveTo(x, y);
-        else g.lineTo(x, y);
-      }
-      g.stroke();
-      g.globalAlpha *= 0.35;
+      for (let i = 0; i <= 30; i++) g.lineTo(a.x + (b.x - a.x) * (i / 30), yAt(i / 30));
       g.lineTo(b.x, b.y);
       g.lineTo(a.x, a.y);
       g.closePath();
       g.fill();
+      g.lineWidth = 8 * s;
+      g.beginPath();
+      for (let i = 0; i <= 30; i++) g.lineTo(a.x + (b.x - a.x) * (i / 30), yAt(i / 30));
+      g.stroke();
+      noGlow(g);
+      g.strokeStyle = '#fff8d8';
+      g.lineWidth = 2.5 * s;
+      g.stroke();
+      g.fillStyle = '#ffffff';
+      for (let i = 0; i < 5; i++) {
+        const kk = ((i * 0.2 + 0.1 - (t / 60) / (Math.PI * 10)) % 1 + 1) % 1;
+        const x = a.x + (b.x - a.x) * kk;
+        g.beginPath();
+        g.arc(x, yAt(kk) - 6 * s, 2.5 * s, 0, Math.PI * 2);
+        g.fill();
+      }
       break;
     }
     case 'slam': {
+      // 落ちてくる赤い光の壁：上はやわらかく、下の線にひび、中を光の粒が落ちる
       const a = proj(-1.5, z);
       const b = proj(1.5, z);
-      const hgt = 84 * a.s;
+      const s = a.s;
+      const hgt = 84 * s;
       const grd = g.createLinearGradient(0, a.y - hgt, 0, a.y);
       grd.addColorStop(0, 'rgba(255,77,94,0)');
-      grd.addColorStop(1, 'rgba(255,77,94,0.75)');
+      grd.addColorStop(0.6, 'rgba(255,77,94,0.4)');
+      grd.addColorStop(1, 'rgba(255,77,94,0.8)');
       g.fillStyle = grd;
       g.fillRect(a.x, a.y - hgt, b.x - a.x, hgt);
-      g.lineWidth = 5 * a.s;
+      g.save();
+      g.globalCompositeOperation = 'lighter';
+      for (let i = 0; i < 12; i++) {
+        const q = ((t / 500 + i * 0.37) % 1 + 1) % 1;
+        const x = a.x + ((i * 0.618) % 1) * (b.x - a.x);
+        g.fillStyle = `rgba(255,190,190,${0.6 * (1 - q)})`;
+        g.fillRect(x, a.y - hgt + q * hgt, 2 * s, 8 * s);
+      }
+      g.restore();
+      g.lineWidth = 5 * s;
       g.beginPath();
       g.moveTo(a.x, a.y);
       g.lineTo(b.x, b.y);
       g.stroke();
       noGlow(g);
-      howIcon(g, 'guard', 640, a.y - hgt * 0.55, 14 * a.s, '#fff');
+      g.strokeStyle = '#ffd6da';
+      g.lineWidth = 1.6 * s;
+      for (let i = 1; i < 6; i++) {
+        const x = a.x + ((b.x - a.x) * i) / 6;
+        g.beginPath();
+        g.moveTo(x, a.y);
+        g.lineTo(x - 5 * s, a.y - 9 * s);
+        g.lineTo(x + 2 * s, a.y - 15 * s);
+        g.stroke();
+      }
+      howIcon(g, 'guard', 640, a.y - hgt * 0.55, 14 * s, '#fff');
       break;
     }
     case 'lowgrab':
+      // 足もとの影の水たまりから、指がのびる
       for (const l of [0, 1, 2]) {
         const p = proj(l - 1, z);
         const s = p.s;
         g.save();
         g.translate(p.x, p.y - 4 * s);
-        g.globalAlpha *= 0.95;
+        const pg = g.createRadialGradient(0, 0, 4 * s, 0, 0, 36 * s);
+        pg.addColorStop(0, '#2a0f2a');
+        pg.addColorStop(0.7, '#6a2a62');
+        pg.addColorStop(1, col);
+        g.fillStyle = pg;
         g.beginPath();
         g.ellipse(0, 0, 34 * s, 10 * s, 0, 0, Math.PI * 2);
         g.fill();
-        g.lineWidth = 5 * s;
-        for (let i = 0; i < 4; i++) {
-          const x = (-24 + i * 16) * s;
-          g.beginPath();
-          g.moveTo(x, -4 * s);
-          g.lineTo(x + 6 * s, -20 * s + Math.sin(t / 45 + i) * 3 * s);
-          g.stroke();
+        g.lineWidth = 5.5 * s;
+        g.strokeStyle = '#3a1438';
+        for (let pass = 0; pass < 2; pass++) {
+          for (let i = 0; i < 4; i++) {
+            const x = (-21 + i * 14) * s;
+            const w = Math.sin(t / 45 + i) * 3 * s;
+            g.beginPath();
+            g.moveTo(x, -2 * s);
+            g.quadraticCurveTo(x - 4 * s, -14 * s, x + 4 * s + w, -22 * s);
+            g.stroke();
+          }
+          g.strokeStyle = col;
+          g.lineWidth = 2 * s;
         }
         g.restore();
       }
       break;
     case 'grab':
+      // 影の手：濃い手のひらに光る縁、指が曲がって追ってくる
       for (const l of lanes) {
         const p = proj(l - 1, z);
         const s = p.s;
         g.save();
         g.translate(p.x, p.y - 22 * s);
         if (tracking) g.setLineDash([4, 4]);
+        const cl = Math.sin(t / 50) * 0.15;
+        g.fillStyle = '#3a1a5a';
+        g.strokeStyle = col;
+        g.lineWidth = 2.5 * s;
         g.beginPath();
-        g.arc(0, 6 * s, 15 * s, 0, Math.PI * 2);
+        g.ellipse(0, 6 * s, 16 * s, 14 * s, 0, 0, Math.PI * 2);
         g.fill();
-        g.lineWidth = 6 * s;
-        for (let i = 0; i < 4; i++) {
-          const x = (-13 + i * 9) * s;
+        g.stroke();
+        g.setLineDash([]);
+        for (let pass = 0; pass < 2; pass++) {
+          g.strokeStyle = pass ? col : '#3a1a5a';
+          g.lineWidth = (pass ? 2 : 7) * s;
+          for (let i = 0; i < 4; i++) {
+            const x = (-12 + i * 8) * s;
+            const len = (i === 1 || i === 2 ? 26 : 21) * s;
+            g.beginPath();
+            g.moveTo(x, -2 * s);
+            g.quadraticCurveTo(x * 1.25, -len * 0.7, x * 1.1 + (cl + 0.1) * 14 * s, -len);
+            g.stroke();
+          }
           g.beginPath();
-          g.moveTo(x, 0);
-          g.lineTo(x * 1.2, -22 * s + Math.sin(t / 50 + i) * 2);
+          g.moveTo(14 * s, 8 * s);
+          g.quadraticCurveTo(26 * s, 2 * s, 24 * s, -8 * s);
           g.stroke();
         }
         g.restore();
@@ -1319,52 +1437,53 @@ export function drawShots(g, t, V) {
   const ex = 640;
   const ey = HZ - 70;
   V.shots = V.shots.filter((s) => t < s.t1 + 60);
+  const at = (s, k) => [s.x + (ex - s.x) * k, s.y + (ey - s.y) * k - Math.sin(Math.PI * k) * 60];
   for (const s of V.shots) {
-    if (t < s.t0) continue;
+    if (t < s.t0 || t > s.t1) continue;
     const k = Math.min(1, (t - s.t0) / (s.t1 - s.t0));
-    const x = s.x + (ex - s.x) * k;
-    const y = s.y + (ey - s.y) * k - Math.sin(Math.PI * k) * 60;
+    const [x, y] = at(s, k);
+    const [px, py] = at(s, Math.max(0, k - 0.04));
+    const ang = Math.atan2(y - py, x - px);
+    const sc = 1 - k * 0.55; // 奥へ小さく
     g.save();
-    glow(g, s.color, 12);
-    g.strokeStyle = s.color;
-    g.lineWidth = 4 * (1 - k * 0.6);
-    g.beginPath();
-    g.moveTo(x, y);
-    const k2 = Math.max(0, k - 0.08);
-    g.lineTo(s.x + (ex - s.x) * k2, s.y + (ey - s.y) * k2 - Math.sin(Math.PI * k2) * 60);
-    g.stroke();
-    g.restore();
-  }
-  V.slashes = V.slashes.filter((s) => t < s.t0 + 260);
-  for (const s of V.slashes) {
-    const k = (t - s.t0) / 260;
-    g.save();
-    g.translate(ex, ey);
-    g.rotate(s.ang);
-    glow(g, s.color, 16);
-    g.strokeStyle = s.color;
-    g.globalAlpha = 1 - k;
-    g.lineWidth = 8 * (1 - k);
-    g.beginPath();
-    g.arc(0, 0, 60 + 30 * k, -0.9, 0.9);
-    g.stroke();
-    g.restore();
-  }
-  V.bursts = V.bursts.filter((b) => t < b.t0 + 380);
-  for (const b of V.bursts) {
-    const k = (t - b.t0) / 380;
-    g.save();
-    g.strokeStyle = b.color;
-    g.globalAlpha = 1 - k;
-    g.lineWidth = 4;
-    glow(g, b.color, 14);
-    for (let i = 0; i < 10; i++) {
-      const ang = (i / 10) * Math.PI * 2;
+    // 光の粒の通り道
+    g.globalCompositeOperation = 'lighter';
+    for (let i = 1; i <= 5; i++) {
+      const [qx, qy] = at(s, Math.max(0, k - i * 0.035));
+      g.fillStyle = `rgba(210,255,200,${0.5 * (1 - i / 6)})`;
       g.beginPath();
-      g.moveTo(b.x + Math.cos(ang) * 20 * (0.5 + k), b.y + Math.sin(ang) * 20 * (0.5 + k));
-      g.lineTo(b.x + Math.cos(ang) * 70 * (0.3 + k), b.y + Math.sin(ang) * 70 * (0.3 + k));
-      g.stroke();
+      g.arc(qx, qy, (3.5 - i * 0.5) * sc + 0.5, 0, Math.PI * 2);
+      g.fill();
     }
+    g.globalCompositeOperation = 'source-over';
+    g.translate(x, y);
+    g.rotate(ang);
+    g.scale(sc, sc);
+    glow(g, s.color, 12);
+    g.strokeStyle = '#e8dcc0';
+    g.lineWidth = 3;
+    g.beginPath();
+    g.moveTo(-34, 0);
+    g.lineTo(4, 0);
+    g.stroke();
+    g.fillStyle = s.color;
+    g.beginPath();
+    g.moveTo(14, 0);
+    g.lineTo(2, -6);
+    g.lineTo(4, 0);
+    g.lineTo(2, 6);
+    g.closePath();
+    g.fill();
+    g.fillStyle = '#f2a6d0';
+    for (const sy of [-1, 1]) {
+      g.beginPath();
+      g.moveTo(-26, 0);
+      g.lineTo(-36, sy * 7);
+      g.lineTo(-30, 0);
+      g.closePath();
+      g.fill();
+    }
+    noGlow(g);
     g.restore();
   }
 }
@@ -1761,16 +1880,21 @@ export function drawBattle(g, st, t, V, opts = {}) {
     g.translate(Math.sin(t * 0.9) * m, Math.cos(t * 1.3) * m);
   }
   drawBackground(g, t, st.tune.travel[st.enemy.distance], st.enemy.def.region || 1);
+  drawFx(g, t, V, 'dim');
   drawAttacks(g, st, t, 'floor');
   drawEnemy(g, st, t, V);
+  drawFx(g, t, V, 'enemy');
   drawShots(g, t, V);
+  drawFx(g, t, V, 'back');
   drawPlayer(g, st, t, V, opts.guarding);
   drawAttacks(g, st, t, 'shapes');
+  drawFx(g, t, V, 'front');
   drawLinkRing(g, st, t, V);
   drawGapCue(g, st, t, V);
   drawMirrorCue(g, st, t, V);
   g.restore();
   drawVignette(g);
+  drawFx(g, t, V, 'over');
   drawOmen(g, st, t);
   drawEnemyBars(g, st);
   drawLeftHud(g, st, t);
