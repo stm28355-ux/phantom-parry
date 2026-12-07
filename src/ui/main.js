@@ -12,7 +12,7 @@ import { SKILL_TREE } from '../data/skills.js';
 import { recordBattle, pendingScenes, markScene } from '../core/game.js';
 import { SCENES, PEOPLE } from '../data/story.js';
 import { drawPerson, drawSceneBg } from './people-art.js';
-import { drawBaseBg } from './place-art.js';
+import { drawBaseBg, drawTitleArt } from './place-art.js';
 import { nextSkill, learnSkill, resetSkills, playerFor, equipWeapon, canCraft, craft, equipArmor, equipAcc } from '../core/game.js';
 import { ARMOR, ACCS } from '../data/gear.js';
 import { createHammer, hammerInput, hammerAdvance, hammerResult } from '../core/hammer.js';
@@ -424,12 +424,13 @@ function frame(now) {
   if (inn) {
     // 宿の中。上の右のカウンターに3人（選んでいるメニューの人に明かり）
     const focus = screen === 'base' ? document.activeElement?.dataset?.act : screen === 'settings' ? null : screen;
-    drawBaseBg(g, now, focus, BASE_NAMES);
+    drawBaseBg(g, now, focus, BASE_NAMES, !['base', 'settings'].includes(screen));
     drawVignette(g);
     return;
   }
   if (!B || ['title', 'settings'].includes(screen)) {
     drawBackground(g, now, 1200);
+    if (screen === 'title') drawTitleArt(g, now);
     drawVignette(g);
     return;
   }

@@ -3,6 +3,7 @@
 // drawBaseBg は拠点の画面：上の右にカウンターと3人（選んでいるメニューの人に明かり）。
 import { drawScenery, REGION_LOOK } from './region-bg.js';
 import { drawFace } from './people-art.js';
+import { poseOf, drawDrifter } from './player-art.js';
 
 const W = 1280;
 const H = 720;
@@ -328,7 +329,7 @@ const SPOTS = [
   ['mimi', 1074],
 ];
 export const FOCUS_WHO = { board: 'bell', forge: 'grant', equip: 'grant', skills: 'mimi', log: 'mimi', dummy: 'mimi' };
-export function drawBaseBg(g, t, focus, names) {
+export function drawBaseBg(g, t, focus, names, solo = false) {
   drawInn(g, t, { window: false });
   // 題の後ろは暗く（文字が読めるように）
   const dg = g.createRadialGradient(160, 50, 20, 160, 50, 360);
@@ -336,14 +337,16 @@ export function drawBaseBg(g, t, focus, names) {
   dg.addColorStop(1, 'rgba(12,6,20,0)');
   g.fillStyle = dg;
   g.fillRect(0, 0, 560, 200);
-  bellSign(g, t, 500, 26, 0.72);
+  const x0 = solo ? 1000 : 590;
+  if (!solo) bellSign(g, t, 500, 26, 0.72);
   // カウンターの後ろの棚（人の間にびん）
   g.fillStyle = '#3e261c';
-  g.fillRect(590, 66, 680, 7);
+  g.fillRect(x0, 66, 1280 - x0, 7);
   const cols = ['#7ab0d0', '#d07a9a', '#9ad07a', '#e0c070', '#b08ae0'];
-  [612, 640, 778, 806, 958, 986, 1150, 1178, 1214, 1242].forEach((x, i) => bottle(g, x, 66, cols[i % 5], 0.8));
+  (solo ? [1018, 1046, 1214, 1242] : [612, 640, 778, 806, 958, 986, 1150, 1178, 1214, 1242]).forEach((x, i) => bottle(g, x, 66, cols[i % 5], 0.8));
   const who = FOCUS_WHO[focus];
-  for (const [id, x] of SPOTS) {
+  const spots = solo ? (who ? [[who, 1130]] : []) : SPOTS;
+  for (const [id, x] of spots) {
     const on = who === id;
     if (on) {
       const sg = g.createRadialGradient(x, 70, 10, x, 70, 110);
@@ -361,17 +364,17 @@ export function drawBaseBg(g, t, focus, names) {
   }
   // カウンター
   g.fillStyle = '#5a3826';
-  g.fillRect(580, 118, 680, 30);
+  g.fillRect(x0 - 10, 118, 1290 - x0, 30);
   const tg = g.createLinearGradient(0, 112, 0, 124);
   tg.addColorStop(0, '#9a6a44');
   tg.addColorStop(1, '#6a4228');
   g.fillStyle = tg;
-  g.fillRect(570, 112, 700, 12);
+  g.fillRect(x0 - 20, 112, 1300 - x0, 12);
   g.fillStyle = '#d9b154';
-  g.fillRect(570, 123, 700, 2);
+  g.fillRect(x0 - 20, 123, 1300 - x0, 2);
   // 選んでいる人の名前（カウンターの上）
   if (who && names?.[who]) {
-    const x = SPOTS.find((s) => s[0] === who)[1];
+    const x = spots.find((p) => p[0] === who)[1];
     g.font = '700 14px "BIZ UDPGothic","Yu Gothic UI","Hiragino Sans","Meiryo",sans-serif';
     g.textAlign = 'center';
     g.fillStyle = 'rgba(16,8,24,0.75)';
@@ -383,4 +386,27 @@ export function drawBaseBg(g, t, focus, names) {
     g.fillText(names[who], x, 18);
     g.textAlign = 'left';
   }
+}
+
+// タイトル：夢の森の道に立つあなた（後ろ姿で、月の方を見る）と、舞う光の粒
+export function drawTitleArt(g, t) {
+  g.save();
+  g.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < 26; i++) {
+    const st = SCENE_STARS[i + 20];
+    const p = ((t / 9000 + st.p / 6.28) % 1 + 1) % 1;
+    const x = st.x + Math.sin(t / 1600 + i) * 20;
+    const y = 720 - p * 520;
+    const a = Math.sin(p * PI) * (0.35 + 0.3 * Math.sin(t / 300 + i));
+    g.fillStyle = `rgba(255,226,150,${Math.max(0, a)})`;
+    ell(g, x, y, 1.6 + st.s * 0.6, 1.6 + st.s * 0.6);
+  }
+  g.restore();
+  g.fillStyle = 'rgba(0,0,0,0.35)';
+  ell(g, 640, 624, 36, 9);
+  g.save();
+  g.translate(640, 620);
+  g.scale(0.95, 0.95);
+  drawDrifter(g, poseOf({ t, weapons: ['blade', 'wand'], on: 0, lift: 0, dx: 0, guard: false }));
+  g.restore();
 }

@@ -193,3 +193,54 @@ legend { padding: 0 8px; font-weight: 800; color: #ffe9a8; }
 .log-sum b { color: #fff; font-size: 18px; }
 .log-sum.full { background: rgba(255,209,102,0.16); border: 1px solid rgba(255,209,102,0.6); }
 .log-sum em { font-style: normal; color: #ffd166; font-weight: 800; }
+
+/* 6e 画面の飾り（絵本の夜）：札と枠に金の細い内枠と四隅の星、見出しの星、選んでいるメニューは金の縁、画面と行き先のアイコン */
+.card, .panel, .scene-box, #settings fieldset {
+  outline: 1px solid rgba(255,233,168,0.16);
+  outline-offset: -7px;
+}
+.card, .panel, .scene-box {
+  background:
+    url(assets/icons/corner.svg) no-repeat left 10px top 10px / 11px,
+    url(assets/icons/corner.svg) no-repeat right 10px top 10px / 11px,
+    url(assets/icons/corner.svg) no-repeat left 10px bottom 10px / 11px,
+    url(assets/icons/corner.svg) no-repeat right 10px bottom 10px / 11px,
+    linear-gradient(180deg, rgba(34,22,72,0.9), rgba(14,9,36,0.9));
+  box-shadow: 0 10px 30px rgba(0,0,0,0.35), inset 0 1px 0 rgba(255,255,255,0.08);
+}
+.scene-box { box-shadow: 0 0 30px rgba(150,120,255,0.25), inset 0 1px 0 rgba(255,255,255,0.08); }
+.card h3::before { content: '✦'; margin-right: 8px; color: #ffd166; font-size: 0.72em; vertical-align: 0.14em; }
+.card h4::before { content: '◆'; margin-right: 7px; color: rgba(255,209,102,0.7); font-size: 0.6em; vertical-align: 0.2em; }
+.menu button { background: linear-gradient(180deg, rgba(36,24,76,0.88), rgba(14,9,36,0.88)); box-shadow: inset 0 1px 0 rgba(255,255,255,0.07); }
+.menu button:hover, .menu button:focus { background: linear-gradient(180deg, rgba(90,62,160,0.94), rgba(50,33,104,0.94)); box-shadow: inset 4px 0 0 #ffd166, 0 0 16px rgba(255,209,102,0.22); }
+.menu button.cant:focus { box-shadow: inset 4px 0 0 rgba(255,209,102,0.5); }
+/* 行き先のアイコン（拠点とタイトルのメニュー） */
+#base-menu button b::before, #title-menu button b::before { content: ''; display: inline-block; width: 28px; height: 28px; margin-right: 12px; vertical-align: -6px; background: center / contain no-repeat; }
+[data-act="board"] b::before { background-image: url(assets/icons/board.svg) !important; }
+[data-act="forge"] b::before { background-image: url(assets/icons/forge.svg) !important; }
+[data-act="equip"] b::before { background-image: url(assets/icons/equip.svg) !important; }
+[data-act="skills"] b::before { background-image: url(assets/icons/skills.svg) !important; }
+[data-act="log"] b::before { background-image: url(assets/icons/log.svg) !important; }
+[data-act="dummy"] b::before { background-image: url(assets/icons/dummy.svg) !important; }
+[data-act="settings"] b::before { background-image: url(assets/icons/settings.svg) !important; }
+[data-act="title"] b::before { background-image: url(assets/icons/title.svg) !important; }
+[data-act="play"] b::before { background-image: url(assets/icons/bell.svg) !important; }
+/* 画面の見出しのアイコン */
+.place h2::before, #settings header h2::before { content: ''; display: inline-block; width: 46px; height: 46px; margin-right: 14px; vertical-align: -6px; background: center / contain no-repeat; filter: drop-shadow(0 0 8px rgba(255,209,102,0.5)); }
+#settings header h2::before { width: 32px; height: 32px; margin-right: 10px; background-image: url(assets/icons/settings.svg); }
+#base .place h2::before { background-image: url(assets/icons/bell.svg); }
+#board .place h2::before { background-image: url(assets/icons/board.svg); }
+#forge .place h2::before { background-image: url(assets/icons/forge.svg); }
+#skills .place h2::before { background-image: url(assets/icons/skills.svg); }
+#log .place h2::before { background-image: url(assets/icons/log.svg); }
+#equip .place h2::before { background-image: url(assets/icons/equip.svg); }
+.place p { max-width: 840px; }
+/* タイトル：金の文字と、副題の左右の飾りの線 */
+.logo h1 { background: linear-gradient(180deg, #ffffff 35%, #ffe9a8 100%); -webkit-background-clip: text; background-clip: text; color: transparent; text-shadow: none; filter: drop-shadow(0 0 16px rgba(157,123,255,0.9)) drop-shadow(0 4px 0 #3a2470); }
+.logo .sub::before, .logo .sub::after { content: ''; display: inline-block; width: 90px; height: 2px; margin: 0 16px; vertical-align: middle; background: linear-gradient(90deg, rgba(255,209,102,0), #ffd166); }
+.logo .sub::after { background: linear-gradient(90deg, #ffd166, rgba(255,209,102,0)); }
+.ver { color: #a99ce0; }
+#base-menu button, #title-menu button { padding: 13px 18px; }
+#base-menu button b, #title-menu button b { white-space: nowrap; }
+#base-menu button small { font-size: 13px; text-align: right; }
+#base-menu button b::before, #title-menu button b::before { width: 26px; height: 26px; margin-right: 9px; }
