@@ -127,17 +127,17 @@ WEAPONS.wand = {
     spark: { name: 'スパーク', hitAt: [200], pow: [1.0], link: 460, dur: 620, brk: 0, branch: { 0: 'twinspark', 2: 'nova' } },
     twinspark: { name: 'ツインスパーク', hitAt: [160, 320], pow: [0.75, 0.75], link: null, dur: 640, brk: 4, branch: {} },
     nova: { name: 'ノヴァ', hitAt: [380], pow: [1.8], link: null, dur: 820, brk: 10, branch: {} },
-    mend: { name: 'ヒール', hitAt: [300], pow: [0.5], heal: 0.08, link: 520, dur: 700, brk: 0, branch: { 1: 'bless' } },
-    bless: { name: 'ブレス', hitAt: [300], pow: [0.6], heal: 0.1, link: null, dur: 760, brk: 0, branch: {} },
+    mend: { name: 'ヒール', hitAt: [300], pow: [0.5], heal: 0.05, link: 520, dur: 700, brk: 0, branch: { 1: 'bless' } },
+    bless: { name: 'ブレス', hitAt: [300], pow: [0.6], heal: 0.06, link: null, dur: 760, brk: 0, branch: {} },
     comet: { name: 'コメット', hitAt: [460], pow: [2.0], link: null, dur: 900, brk: 8, branch: {} },
-    drain: { name: 'ドレイン', hitAt: [240], pow: [1.2], heal: 0.04, link: null, dur: 700, brk: 4, branch: {} },
-    sanctum: { name: 'サンクタム', hitAt: [360], pow: [1.5], heal: 0.05, link: null, dur: 820, brk: 8, branch: {} },
+    drain: { name: 'ドレイン', hitAt: [240], pow: [1.2], heal: 0.025, link: null, dur: 700, brk: 4, branch: {} },
+    sanctum: { name: 'サンクタム', hitAt: [360], pow: [1.5], heal: 0.03, link: null, dur: 820, brk: 8, branch: {} },
     starfall: { name: 'スターフォール', hitAt: [200, 330, 460], pow: [0.6, 0.6, 0.7], link: null, dur: 760, brk: 8, branch: {} },
     dawnnova: { name: 'ドーンノヴァ', hitAt: [380, 560], pow: [1.5, 1.2], link: null, dur: 900, brk: 16, branch: {} },
   },
   cut: [
     { name: 'スターカット', pow: 1.5, brk: 21, tp: 20 },
-    { name: 'ムーンヒール', pow: 1.1, brk: 18, tp: 30, heal: 0.15 },
+    { name: 'ムーンヒール', pow: 1.1, brk: 18, tp: 30, heal: 0.03 },
     { name: 'メテオ', pow: 2.8, brk: 45, tp: 40 },
   ],
   grow: [
@@ -146,7 +146,7 @@ WEAPONS.wand = {
     { tier: 6, from: 'mend', key: 0, to: 'starfall' },
     { tier: 7, from: 'spark', key: 2, to: 'dawnnova' },
   ],
-  trait: { name: '朝の祈り', text: 'ワンドのカットインで HP を最大の 4% 回復', cutHeal: 0.04 },
+  trait: { name: '朝の祈り', text: 'ワンドのカットインで HP を最大の 3% 回復', cutHeal: 0.03 },
 };
 
 // 段で開く派生：grow の { tier, from, key, to } は「段 tier 以上なら、from の技からキー key でつなぐと to になる」。

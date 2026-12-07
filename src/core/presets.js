@@ -77,6 +77,9 @@ export function makePreset(name) {
     const s = startSortie(g, qid);
     for (let i = 0; i < s.battles.length; i++) afterBattle(s, { result: 'win', hpLeft: s.maxHp, stats: { hit: 1, parry: 0, just: 6, breaks: 1, maxCombo: 12 }, ms: 600000 });
     finishQuest(g, s);
+    // メダルは取らずに残す（試す人が取れる）。素材だけ、ふつうに遊んだ分（メダル2つ＝地域の素材 4）を足す。武器2本を鍛えられる
+    const reg = REGIONS.find((r) => r.quests.some((q) => q.id === qid));
+    g.mats[reg.material] = (g.mats[reg.material] || 0) + 4;
     autoPrepare(g, 2); // ふつうに遊んだ時の持ち物（ボットの通しと同じ支度、★2）
     for (const e of s.battles) for (const a of artsOf(e)) if (!g.seen.includes(a)) g.seen.push(a);
     for (const e of s.battles) if (!g.met.includes(e)) g.met.push(e);

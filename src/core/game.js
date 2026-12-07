@@ -260,7 +260,8 @@ export function afterBattle(s, { result, hpLeft, stats, ms }) {
 export function expFor(enemyId) {
   const e = ENEMIES[enemyId];
   const base = e.rank === 'minion' ? 12 : e.rank === 'elite' ? 50 : 90;
-  return base * Math.max(1, e.region);
+  const r = Math.max(1, e.region);
+  return Math.round(base * r * (1 + 0.25 * Math.max(0, r - 4))); // 地域5 から多め（企画の Lv：地域5 25〜32・地域6 32〜40・裏 40〜50）
 }
 
 // メダル：当たらずに勝つ（強敵の戦いで被弾 0）・パリィ◯回以上（出撃の合計）・◯秒以内（強敵の戦い）

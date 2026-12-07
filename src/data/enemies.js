@@ -568,7 +568,7 @@ export const ENEMIES = {
   },
   nocturne_x: {
     name: '荒ぶるノクターン', rank: 'elite', region: 6, distance: 'far', drowse: { every: 3 }, sway: { every: 4 }, tilt: { every: 5 },
-    hp: 7700, atk: 82, def: 9, spd: 24, brkMax: 360, chain: 3, chainMax: 4,
+    hp: 7700, atk: 104, def: 9, spd: 24, brkMax: 360, chain: 3, chainMax: 4,
     color: '#c06af0',
     phases: [
       { hpBelow: 1, rotation: ['noc_wave', 'noc_song', 'noc_thread', { art: 'noc_hush', windup: 800 }] },
@@ -577,7 +577,7 @@ export const ENEMIES = {
   },
   eclipse_x: {
     name: '荒ぶるエクリプス', rank: 'elite', region: 6, distance: 'mid', chime: { every: 3 }, mirror: { every: 4 }, tilt: { every: 5 }, interrupt: { every: 2, art: 'ecl_flash' },
-    hp: 7800, atk: 84, def: 9, spd: 24, brkMax: 370, chain: 3, chainMax: 4,
+    hp: 7800, atk: 100, def: 9, spd: 24, brkMax: 370, chain: 3, chainMax: 4,
     color: '#5a1a6a',
     phases: [
       { hpBelow: 1, rotation: ['ecl_grab', 'ecl_slash', 'ecl_twin', { art: 'ecl_ring', windup: 750 }] },
@@ -586,7 +586,7 @@ export const ENEMIES = {
   },
   longnight: {
     name: 'ロングナイト', rank: 'boss', region: 6, distance: 'mid', final: true,
-    hp: 13000, atk: 68, def: 9, spd: 22, brkMax: 460, chain: 3, chainMax: 4,
+    hp: 14000, atk: 80, def: 9, spd: 22, brkMax: 460, chain: 3, chainMax: 4,
     color: '#2a1a4a',
     phases: [
       { hpBelow: 1, gim: { drowse: { every: 3 }, sway: { every: 4 } }, rotation: ['ln_lull', 'ln_tide', 'ln_sweep', 'ln_hush'] },
@@ -621,10 +621,11 @@ const DEEP_MIX = {
 function deepOf(base, n) {
   const b = ENEMIES[base];
   const mix = DEEP_MIX[base] || [];
+  // 段7 の武器はディープ Ⅱ の後にそろうので、Ⅲ・Ⅳ は一段強く
   const S = {
-    minion: { hp: 3300 + 150 * n, atk: 34 + 2 * n, brkMax: 190 + 10 * n },
-    elite: { hp: 7400 + 100 * n, atk: 84 + n, brkMax: 360 + 10 * n },
-    boss: { hp: 12000 + 600 * n, atk: 64 + 2 * n, brkMax: 440 + 20 * n },
+    minion: { hp: [3400, 3500, 3900, 4100][n - 1], atk: [35, 36, 40, 42][n - 1], brkMax: 190 + 10 * n },
+    elite: { hp: 8400, atk: 118, brkMax: 380 },
+    boss: { hp: [12600, 12000, 15000, 16800][n - 1], atk: [86, 68, 98, 94][n - 1], brkMax: 440 + 20 * n },
   }[b.rank];
   return {
     ...b,
@@ -653,7 +654,7 @@ for (const [n, ids] of DEEP_SET) for (const id of ids) ENEMIES[`d${n}_${id}`] = 
 // 裏ボス2体（ナイトメアログに出る）
 ENEMIES.bellnoir = {
   name: 'ベルノワール', rank: 'boss', region: 7, distance: 'mid', chime: { every: 2 }, sway: { every: 4 }, interrupt: { every: 3, art: 'bn_peal' },
-  hp: 15000, atk: 74, def: 13, spd: 28, brkMax: 520, chain: 4, chainMax: 5, windupMul: 0.9,
+  hp: 14000, atk: 64, def: 13, spd: 28, brkMax: 520, chain: 4, chainMax: 5, windupMul: 0.9,
   color: '#4a3a66',
   phases: [
     { hpBelow: 1, rotation: ['bn_echo', 'bn_swing', 'bn_ring', 'bn_toll'] },
@@ -663,7 +664,7 @@ ENEMIES.bellnoir = {
 };
 ENEMIES.phantom = {
   name: 'ファントム', rank: 'boss', region: 7, distance: 'mid', interrupt: { every: 2, art: 'ph_parry' },
-  hp: 16500, atk: 76, def: 14, spd: 30, brkMax: 560, chain: 4, chainMax: 5, windupMul: 0.9, deepRead: 1,
+  hp: 23000, atk: 118, def: 14, spd: 30, brkMax: 600, chain: 4, chainMax: 5, windupMul: 0.9, deepRead: 1,
   color: '#2a3a7a',
   phases: [
     { hpBelow: 1, rotation: ['ph_slash', 'ph_cross', 'ph_arrow', 'ph_slash'] },

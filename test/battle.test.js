@@ -322,7 +322,7 @@ test('ワンド：ヒールとムーンヒールで HP が戻る（最大まで�
   const st = createBattle({ enemy: 'dozelamb', player: { hp: 200, weapons: ['wand', 'blade'] } });
   st.player.hp = 100;
   advance(st, 1200, [{ t: 100, k: 'k1' }]);
-  assert.equal(st.player.hp, 100 + Math.round(200 * 0.08));
+  assert.equal(st.player.hp, 100 + Math.round(200 * 0.05));
   assert.ok(st.events.some((e) => e.type === 'heal') || st.stats.healed > 0);
   const st2 = createBattle({ enemy: 'dozelamb', player: { hp: 200, weapons: ['wand', 'blade'] } });
   st2.player.hp = 199;
@@ -334,7 +334,7 @@ test('ワンド：ヒールとムーンヒールで HP が戻る（最大まで�
   const a = st3.turn.arts[0];
   advance(st3, a.gapFrom + 200, [{ t: a.hits[0].T, k: 'guard' }, { t: a.gapFrom + 100, k: 'k1' }]);
   assert.equal(st3.stats.cut, 1);
-  assert.ok(st3.player.hp >= 100 + Math.round(200 * 0.15) - 1);
+  assert.ok(st3.player.hp >= 100 + Math.round(200 * 0.03) - 1);
 });
 
 test('砂時計：コンボの長さの上限が1段のびる', () => {

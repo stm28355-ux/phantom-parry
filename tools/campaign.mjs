@@ -1,6 +1,7 @@
 // ボットで冒険を通しで遊ぶ：依頼を順に受け、勝つまで再挑戦し、依頼の間にスキル・鍛冶・装備を整える。
 // 依頼ごとに Lv・武器の段・再挑戦の数・時間を出す（4e の釣り合い用）。
 // 使い方：node tools/campaign.mjs [--seeds 3] [--profile normal] [--upto r2q5]
+import fs from 'node:fs';
 import { createBattle, advance } from '../src/core/battle.js';
 import { makeBot, PROFILES, HUMAN } from '../src/bots/bot.js';
 import { ENEMIES } from '../src/data/enemies.js';
@@ -19,6 +20,8 @@ const SEEDS = Number(opt('seeds', 3));
 const ONLY = opt('profile', null);
 const UPTO = opt('upto', null);
 const MAX_TRIES = Number(opt('tries', 8));
+const PAIR = opt('pair', null)?.split(','); // 武器の組（例：lance,axe）。開いた物から付け替える（持ち替えの釣り合い）
+const JSON_OUT = opt('json', null); // 依頼ごとの強敵の秒を書き出す（メダルの時間を決める）
 const STARS = { pro: 3, normal: 2, novice: 1, human: 2 };
 const PROF = { ...PROFILES, human: HUMAN }; // 打ちの出来（腕前ごと）
 
@@ -41,6 +44,11 @@ function run(profile, seed) {
   for (const R of REGIONS) {
     for (const q of R.quests) {
       if (!g.regions.includes(R.id)) break;
+      if (PAIR) {
+        const owned = PAIR.filter((w) => g.weapons[w]);
+        const fill = ['blade', 'bow'].filter((w) => !owned.includes(w));
+        g.equip.weapons = [...owned, ...fill].slice(0, 2);
+      }
       autoPrepare(g, STARS[profile]);
       const s = startSortie(g, q.id);
       const row = { q: q.id, lv: g.level, tiers: g.equip.weapons.map((w) => g.weapons[w].tier).join('/'), tries: 0, minionMs: [], eliteMs: 0, totalMs: 0, eliteHp: 0, stuck: false };
@@ -103,5 +111,11 @@ for (const p of profiles) {
     });
   }
   console.log(`\n■ ${p}（${SEEDS} 回の平均、戦いの時間だけ。合計 ${total.toFixed(0)} 分）`);
+  if (PAIR) console.log('武器の組：' + PAIR.join('+'));
   console.table(table);
+  if (JSON_OUT) {
+    const out = {};
+    for (const [q, rs] of Object.entries(byQ)) out[q] = Math.round(rs.reduce((a, r) => a + r.eliteMs, 0) / rs.length / 1000);
+    fs.writeFileSync(JSON_OUT, JSON.stringify(out, null, 1));
+  }
 }
