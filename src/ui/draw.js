@@ -2,7 +2,7 @@
 // 絵は試作の仮。④絵 で見本を2方向出してから描き直す。色と形で種類が分かるように（文字を読まなくても）。
 
 import { laneAt, omen } from '../core/battle.js';
-import { WEAPONS } from '../data/weapons.js';
+import { WEAPONS, rangeMul } from '../data/weapons.js';
 import { drawEnemyArt } from './enemy-art.js';
 
 export const W = 1280;
@@ -485,7 +485,12 @@ export function drawOmen(g, st, t) {
     if (c.sway && c.face !== 'veil') {
       // 船の揺れ：流される向きの矢印（波の色）
       g.save();
-      g.translate(x + cw / 2, y - 12);
+      g.translate(x + 17, y + 15);
+      g.fillStyle = 'rgba(10,30,60,0.9)';
+      g.beginPath();
+      g.arc(0, 0, 14, 0, Math.PI * 2);
+      g.fill();
+      g.scale(0.78, 0.78);
       g.strokeStyle = '#7fd6ff';
       g.fillStyle = '#7fd6ff';
       g.lineWidth = 3;
@@ -620,6 +625,10 @@ export function drawEnemyBars(g, st) {
   g.font = font(15);
   g.textAlign = 'right';
   g.fillText(e.def.name, x - 12, y + 16);
+  const DIST = { far: ['ファー（遠い）', '#9fd39a'], mid: ['ミドル', '#d6dde8'], near: ['ニア（近い）', '#ffb08a'] }[e.distance] || ['', '#fff'];
+  g.font = font(12, 800);
+  g.fillStyle = DIST[1];
+  g.fillText(`距離 ${DIST[0]}`, x - 12, y + 34);
   g.textAlign = 'left';
 }
 
@@ -1246,6 +1255,12 @@ export function drawRightHud(g, st, t) {
     }
     g.stroke();
     g.restore();
+    const rm = rangeMul(Wd.range, st.enemy.distance);
+    g.font = font(11, 800);
+    g.textAlign = 'center';
+    g.fillStyle = rm >= 1 ? '#ffd166' : rm >= 0.8 ? '#dfe6ff' : '#8f84c0';
+    g.fillText(rm >= 1 ? '得意' : `×${rm}`, x0 + 22, y + 57);
+    g.textAlign = 'left';
     for (let k = 0; k < 3; k++) {
       const idx = wi * 3 + k;
       const x = x0 + 42 + k * 94;

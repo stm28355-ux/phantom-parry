@@ -232,7 +232,7 @@ test('まどろみ：決まった番目の札は眠り、始まると起きる�
 });
 
 test('船の揺れ：決まった番目のアーツの溜めで1列流される。跳んでいれば流されない', () => {
-  const st = createBattle({ enemy: 'ghostcaptain', start: 'enemy', player: { spd: 0, read: 6 }, seen: Object.keys(ARTS) });
+  const st = createBattle({ enemy: 'ghostcaptain', start: 'enemy', player: { spd: 0, read: 6, hp: 999 }, seen: Object.keys(ARTS) });
   const a = st.turn.arts.find((x) => x.sway);
   assert.ok(a, '揺れるアーツがある');
   assert.ok(omen(st).some((c) => c.sway));
@@ -240,14 +240,14 @@ test('船の揺れ：決まった番目のアーツの溜めで1列流される�
   const ev = st.events.find((e) => e.type === 'sway');
   assert.ok(ev && ev.pushed);
   assert.equal(st.player.moves.at(-1).lane, 1 + a.sway);
-  const st2 = createBattle({ enemy: 'ghostcaptain', start: 'enemy', player: { spd: 0, read: 6 }, seen: Object.keys(ARTS) });
+  const st2 = createBattle({ enemy: 'ghostcaptain', start: 'enemy', player: { spd: 0, read: 6, hp: 999 }, seen: Object.keys(ARTS) });
   const a2 = st2.turn.arts.find((x) => x.sway);
   advance(st2, a2.swayAt + 1, [{ t: a2.swayAt - 100, k: 'jump' }]);
   assert.equal(st2.events.find((e) => e.type === 'sway').pushed, false);
 });
 
 test('ブレイクで敵の番が止まると、船の揺れも止まる（前触れなしに流されない）', () => {
-  const st = createBattle({ enemy: 'ghostcaptain', start: 'enemy', player: { spd: 0, read: 6 }, seen: Object.keys(ARTS) });
+  const st = createBattle({ enemy: 'ghostcaptain', start: 'enemy', player: { spd: 0, read: 6, hp: 999 }, seen: Object.keys(ARTS) });
   const a = st.turn.arts.find((x) => x.sway);
   const h = st.turn.arts[0].hits[0];
   assert.ok(a && a !== st.turn.arts[0] && h.T < a.swayAt);

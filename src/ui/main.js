@@ -14,7 +14,7 @@ import { nextSkill, learnSkill, resetSkills, playerFor, equipWeapon, canCraft, c
 import { ARMOR, ACCS } from '../data/gear.js';
 import { createHammer, hammerInput, hammerAdvance, hammerResult } from '../core/hammer.js';
 import { drawHammer, newHammerView } from './hammer-draw.js';
-import { WEAPONS } from '../data/weapons.js';
+import { WEAPONS, FINALE } from '../data/weapons.js';
 import { makeTune } from '../core/tune.js';
 import { loadSettings, saveSettings, battleTune, DEFAULTS, SPEEDS } from './settings.js';
 import { initAudio, setVolume, sfx, audioNow, suspendAudio, resumeAudio } from './sound.js';
@@ -312,6 +312,7 @@ function handleEvents(bt) {
         V.enemyFlash = ev.t;
         V.lastW = ev.w;
         pop(`${ev.name} ${ev.dmg}`, 640, ENEMY_Y, '#ffd166', 26);
+        pop(`ブレイク ＋${ev.brk}`, 640, ENEMY_Y + 32, '#fff3b0', 18);
         break;
       case 'counter':
         // パリィ・カウンター：たまったコンボを一撃に
@@ -1207,14 +1208,16 @@ function renderEquipDetail(w) {
   const techs = W.base
     .map((id, k) => {
       const T = W.techs[id];
-      const br = Object.entries(T.branch || {}).map(([kk, n]) => `→ ${'JKL'[kk]} で ${W.techs[n].name}`).join('　');
-      return `<li><b>${'JKL'[k]}</b><span>${T.name}${T.link == null ? '（締め）' : ''}</span><small>${br}</small></li>`;
+      const num = (X) => `×${X.pow.reduce((a, b) => a + b, 0).toFixed(1)}${X.brk ? ` ブレイク${X.brk}` : ''}`;
+      const br = Object.entries(T.branch || {}).map(([kk, n]) => `→ ${'JKL'[kk]} で ${W.techs[n].name}（${num(W.techs[n])}）`).join('　');
+      return `<li><b>${'JKL'[k]}</b><span>${T.name}${T.link == null ? '（締め）' : ''} <i class="num">${num(T)}</i></span><small>${br}</small></li>`;
     })
     .join('');
   $('equip-detail').innerHTML = `<h3 style="color:${W.color}">${W.name}<small>段${x.tier} ${starStr(x.stars)}　威力 ×${tierMul(x.tier, x.stars).toFixed(2)}</small></h3>
     <p class="story">${WEAPON_TEXT[w]}。得意の距離 ${RANGE_TEXT[W.range]}、コンボ ${W.maxChain}段</p>
     <h4>技<small>武器2 なら U・I・O</small></h4><ul class="techs">${techs}</ul>
-    <h4>カットイン</h4><div class="reward">${W.cut.map((c) => `<span class="chip">${c.name} TP${Math.round(c.tp * (1 + (playerFor(G).tuneAdd.cutTpMul || 0)))}</span>`).join('')}</div>`;
+    <h4>カットイン<small>敵の番のギャップで。ブレイクが大きい（ブレイクで敵の番が止まる）</small></h4><div class="reward">${W.cut.map((c) => `<span class="chip">${c.name} TP${Math.round(c.tp * (1 + (playerFor(G).tuneAdd.cutTpMul || 0)))}・×${c.pow}・ブレイク${c.brk}</span>`).join('')}</div>
+    <p class="story">フィナーレ（Space、TP 100）：×${FINALE.pow[0]}・ブレイク${FINALE.brk}。倍率はアタックに掛かる（ほかに段・コンボ・距離）</p>`;
 }
 $('equip-menu').addEventListener('focusin', (e) => {
   const b = e.target.closest('button');

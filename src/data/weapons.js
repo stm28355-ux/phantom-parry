@@ -17,9 +17,9 @@ export const WEAPONS = {
       pierce: { name: 'ピアス', hitAt: [230], pow: [1.6], link: null, dur: 720, brk: 8, branch: {} },
     },
     cut: [
-      { name: 'クイックカット', pow: 1.2, brk: 10, tp: 20 },
-      { name: 'カウンターライズ', pow: 1.6, brk: 18, tp: 30 },
-      { name: 'ピアシングカット', pow: 2.2, brk: 22, tp: 40 },
+      { name: 'クイックカット', pow: 1.2, brk: 15, tp: 20 },
+      { name: 'カウンターライズ', pow: 1.6, brk: 27, tp: 30 },
+      { name: 'ピアシングカット', pow: 2.2, brk: 33, tp: 40 },
     ],
   },
   bow: {
@@ -32,9 +32,9 @@ export const WEAPONS = {
       charge: { name: 'チャージ', hitAt: [420], pow: [1.8], link: null, dur: 860, brk: 6, branch: {} },
     },
     cut: [
-      { name: 'スナップショット', pow: 1.0, brk: 8, tp: 20 },
-      { name: 'ダブルスナップ', pow: 1.4, brk: 12, tp: 30 },
-      { name: 'ヘビーアロー', pow: 2.0, brk: 18, tp: 40 },
+      { name: 'スナップショット', pow: 1.0, brk: 12, tp: 20 },
+      { name: 'ダブルスナップ', pow: 1.4, brk: 18, tp: 30 },
+      { name: 'ヘビーアロー', pow: 2.0, brk: 27, tp: 40 },
     ],
   },
   lance: {
@@ -50,9 +50,9 @@ export const WEAPONS = {
       lunge: { name: 'ランジ', hitAt: [240], pow: [1.7], link: null, dur: 780, brk: 8, branch: {} },
     },
     cut: [
-      { name: 'ストップスラスト', pow: 1.1, brk: 10, tp: 20 },
-      { name: 'ポールヴォルト', pow: 1.5, brk: 14, tp: 30 },
-      { name: 'スパイラル', pow: 2.1, brk: 20, tp: 40 },
+      { name: 'ストップスラスト', pow: 1.1, brk: 15, tp: 20 },
+      { name: 'ポールヴォルト', pow: 1.5, brk: 21, tp: 30 },
+      { name: 'スパイラル', pow: 2.1, brk: 30, tp: 40 },
     ],
   },
   axe: {
@@ -67,9 +67,9 @@ export const WEAPONS = {
       quake: { name: 'クエイク', hitAt: [400], pow: [2.0], link: null, dur: 900, brk: 16, branch: {} },
     },
     cut: [
-      { name: 'ヘヴィカウンター', pow: 1.4, brk: 16, tp: 20 },
-      { name: 'グラウンドスマッシュ', pow: 1.9, brk: 24, tp: 30 },
-      { name: 'ギガントクラッシュ', pow: 2.6, brk: 32, tp: 40 },
+      { name: 'ヘヴィカウンター', pow: 1.4, brk: 24, tp: 20 },
+      { name: 'グラウンドスマッシュ', pow: 1.9, brk: 36, tp: 30 },
+      { name: 'ギガントクラッシュ', pow: 2.6, brk: 48, tp: 40 },
     ],
   },
 };

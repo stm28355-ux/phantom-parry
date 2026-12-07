@@ -503,7 +503,7 @@ function cutIn(st, idx, t) {
   addCombo(st, 1);
   const dmg = dealDamage(st, C.pow, w, false);
   st.enemy.brk += C.brk;
-  emit(st, { type: 'cut', name: C.name, dmg, w });
+  emit(st, { type: 'cut', name: C.name, dmg, w, brk: C.brk });
   if (!st.result) checkBreak(st, t);
 }
 
