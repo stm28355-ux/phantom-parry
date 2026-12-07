@@ -37,5 +37,8 @@ URL の後ろに `?test=名前` を足すと、決まった進み具合で始ま
 | r2 | 地域2 の始め（地域1 クリア） |
 | r2boss | 地域2 のボスの前 |
 | r2clear | 地域2 クリア |
+| r3 | 地域3 の始め（地域2 クリア） |
+| r3boss | 地域3 のボスの前（依頼4つクリア） |
+| r3clear | 地域3 クリア |
 
 例：https://stm28355-ux.github.io/phantom-parry/?test=r2

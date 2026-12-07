@@ -365,6 +365,37 @@ export function drawEnemy(g, st, t, V) {
     g.globalCompositeOperation = 'source-over';
   }
   g.restore();
+  // 時の鐘：チク・タク・ゴーンの間、敵の横で鐘が揺れる（ゴーンで光る）
+  if (st.turn?.kind === 'enemy') {
+    const beat = st.tune.chimeBeat;
+    for (const a of st.turn.arts) {
+      const h = a.chime && a.hits.find((x) => x.chime);
+      if (!h || t < h.T - 2 * beat - 200 || t > h.T + 400) continue;
+      const k = (t - (h.T - 2 * beat)) / beat; // 0＝チク 1＝タク 2＝ゴーン
+      const swing = Math.sin(Math.min(2.2, Math.max(0, k)) * Math.PI) * 0.45;
+      g.save();
+      g.translate(cx + 150, cy - 96);
+      g.strokeStyle = '#8a6a3a';
+      g.lineWidth = 3;
+      g.beginPath();
+      g.moveTo(0, -26);
+      g.lineTo(0, -14);
+      g.stroke();
+      g.rotate(swing);
+      const hot = t >= h.T - 60;
+      if (hot) glow(g, '#ffb347', 26);
+      bellIcon(g, 0, 6, 22, hot ? '#ffd98a' : '#d9b26a');
+      noGlow(g);
+      g.restore();
+      // 拍の点（3つ。届いた拍が光る）
+      for (let i = 0; i < 3; i++) {
+        g.fillStyle = k >= i ? (i === 2 ? '#ffb347' : '#ffd98a') : 'rgba(255,217,138,0.25)';
+        g.beginPath();
+        g.arc(cx + 130 + i * 20, cy - 52, i === 2 ? 7 : 5, 0, Math.PI * 2);
+        g.fill();
+      }
+    }
+  }
   // 崩れ：頭の上を回る星
   if (e.broken || st.turn?.kind === 'stagger') {
     for (let i = 0; i < 3; i++) {
@@ -506,12 +537,41 @@ export function drawOmen(g, st, t) {
       g.fill();
       g.restore();
     }
+    if (c.chime && c.face !== 'veil') {
+      // 時の鐘：このアーツの後に チク・タク・ゴーン（3拍目にスラム）
+      g.save();
+      g.translate(x + 17, y + 15);
+      g.fillStyle = 'rgba(50,30,10,0.92)';
+      g.beginPath();
+      g.arc(0, 0, 14, 0, Math.PI * 2);
+      g.fill();
+      bellIcon(g, 0, 1, 9, '#ffd98a');
+      g.restore();
+    }
     if (c.gap && i < cards.length) {
       // ギャップ（カットインできる間）
       sparkle(g, x + cw + gap / 2, y0 + ch / 2, 8, '#ffd166');
     }
   });
   g.textAlign = 'left';
+}
+
+// 鐘の印
+export function bellIcon(g, x, y, r, c) {
+  g.save();
+  g.translate(x, y);
+  g.fillStyle = c;
+  g.beginPath();
+  g.moveTo(-r, r * 0.55);
+  g.quadraticCurveTo(-r * 0.8, -r * 0.9, 0, -r * 0.95);
+  g.quadraticCurveTo(r * 0.8, -r * 0.9, r, r * 0.55);
+  g.closePath();
+  g.fill();
+  g.fillRect(-r * 1.1, r * 0.5, r * 2.2, r * 0.22);
+  g.beginPath();
+  g.arc(0, r * 0.85, r * 0.24, 0, Math.PI * 2);
+  g.fill();
+  g.restore();
 }
 
 // 4つの光（ギャップの印）
@@ -528,7 +588,7 @@ function sparkle(g, x, y, r, c) {
 }
 
 // 技の印（技の箱に、キーの文字と一緒に）
-const TECH_GLYPH = { slash: 'arc', slash2: 'arc2', crossedge: 'x', rise: 'up', pierce: 'line', arrow: 'arrow', pinning: 'pin', twin: 'twin', charge: 'orb', poke: 'line', poke2: 'twin', reap: 'arc2', skewer: 'pin', swing: 'up', vault: 'arc', lunge: 'line', chop: 'arc', chop2: 'arc2', crush: 'orb', cleave: 'x', whirl: 'twin', quake: 'up' };
+const TECH_GLYPH = { spark: 'star', twinspark: 'twin', nova: 'orb', mend: 'plus', bless: 'plus', comet: 'orb', slash: 'arc', slash2: 'arc2', crossedge: 'x', rise: 'up', pierce: 'line', arrow: 'arrow', pinning: 'pin', twin: 'twin', charge: 'orb', poke: 'line', poke2: 'twin', reap: 'arc2', skewer: 'pin', swing: 'up', vault: 'arc', lunge: 'line', chop: 'arc', chop2: 'arc2', crush: 'orb', cleave: 'x', whirl: 'twin', quake: 'up' };
 export function techGlyph(g, id, x, y, r, c) {
   const k = TECH_GLYPH[id] || 'arc';
   g.save();
@@ -583,6 +643,23 @@ export function techGlyph(g, id, x, y, r, c) {
     g.moveTo(-r, -r * 0.2);
     g.lineTo(-r * 0.2, r);
     g.stroke();
+  } else if (k === 'plus') {
+    g.lineWidth = r * 0.42;
+    g.beginPath();
+    g.moveTo(-r * 0.8, 0);
+    g.lineTo(r * 0.8, 0);
+    g.moveTo(0, -r * 0.8);
+    g.lineTo(0, r * 0.8);
+    g.stroke();
+  } else if (k === 'star') {
+    g.beginPath();
+    for (let i = 0; i < 10; i++) {
+      const rad = i % 2 ? r * 0.42 : r;
+      const ang = -Math.PI / 2 + (i * Math.PI) / 5;
+      g.lineTo(Math.cos(ang) * rad, Math.sin(ang) * rad);
+    }
+    g.closePath();
+    g.fill();
   } else if (k === 'orb') {
     g.beginPath();
     g.arc(0, 0, r * 0.55, 0, Math.PI * 2);
@@ -906,6 +983,25 @@ export function drawPlayer(g, st, t, V, guarding) {
       g.lineTo(side * 8, -22);
       g.closePath();
       g.fill();
+    } else if (w === 'wand') {
+      g.strokeStyle = '#b9a7e8';
+      g.lineWidth = 5;
+      g.lineCap = 'round';
+      g.beginPath();
+      g.moveTo(-side * 4, 40);
+      g.lineTo(side * 12, -46);
+      g.stroke();
+      glow(g, WEAPONS.wand.color, 14);
+      g.fillStyle = WEAPONS.wand.color;
+      g.beginPath();
+      for (let i = 0; i < 10; i++) {
+        const rad = i % 2 ? 6 : 14;
+        const ang = -Math.PI / 2 + (i * Math.PI) / 5 + Math.sin(t / 500) * 0.2;
+        g.lineTo(side * 12 + Math.cos(ang) * rad, -56 + Math.sin(ang) * rad);
+      }
+      g.closePath();
+      g.fill();
+      noGlow(g);
     } else if (w === 'lance') {
       g.strokeStyle = WEAPONS.lance.color;
       g.lineWidth = 5;
@@ -1013,7 +1109,7 @@ export function drawLinkRing(g, st, t, V) {
   if (tr?.kind !== 'player' || !tr.cur || tr.cur.finale) return;
   const c = tr.cur;
   const N = c.node;
-  if (N.link == null || c.linked || c.failed || c.chain >= WEAPONS[c.weapon].maxChain) return;
+  if (N.link == null || c.linked || c.failed || c.chain >= WEAPONS[c.weapon].maxChain + (st.tune.chainAdd || 0)) return;
   const center = c.s + N.link;
   const half = st.tune.linkHalf;
   if (t > center + half) return;
@@ -1223,7 +1319,7 @@ export function drawRightHud(g, st, t) {
     g.fillText(tr?.kind === 'stagger' ? 'ブレイク！' : '敵の番', x0 + 16, y0 + 28);
   }
   const cur = mine ? tr.cur : null;
-  const canLink = cur && !cur.finale && cur.node.link != null && !cur.linked && !cur.failed && cur.chain < WEAPONS[cur.weapon].maxChain;
+  const canLink = cur && !cur.finale && cur.node.link != null && !cur.linked && !cur.failed && cur.chain < WEAPONS[cur.weapon].maxChain + (st.tune.chainAdd || 0);
   for (let wi = 0; wi < 2; wi++) {
     const w = p.weapons[wi];
     const Wd = WEAPONS[w];
@@ -1242,6 +1338,19 @@ export function drawRightHud(g, st, t) {
       g.lineTo(6, -14);
       g.moveTo(6, -14);
       g.quadraticCurveTo(20, -14, 16, 0);
+    } else if (w === 'wand') {
+      g.moveTo(-10, 16);
+      g.lineTo(6, -8);
+      g.stroke();
+      g.beginPath();
+      for (let i = 0; i < 10; i++) {
+        const rad = i % 2 ? 4 : 9;
+        const ang = -Math.PI / 2 + (i * Math.PI) / 5;
+        g.lineTo(8 + Math.cos(ang) * rad, -12 + Math.sin(ang) * rad);
+      }
+      g.closePath();
+      g.fillStyle = Wd.color;
+      g.fill();
     } else if (w === 'lance') {
       g.moveTo(-12, 16);
       g.lineTo(12, -16);
@@ -1338,6 +1447,7 @@ export function drawRightHud(g, st, t) {
 export function drawPops(g, t, V) {
   V.pops = V.pops.filter((p) => t < p.t0 + p.dur);
   for (const p of V.pops) {
+    if (t < p.t0) continue;
     const k = (t - p.t0) / p.dur;
     g.globalAlpha = k < 0.75 ? 1 : 1 - (k - 0.75) / 0.25;
     g.font = font(p.size || 26, 800);

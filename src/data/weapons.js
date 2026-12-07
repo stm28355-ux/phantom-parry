@@ -74,6 +74,25 @@ export const WEAPONS = {
   },
 };
 
+// ワンド（地域3 のボスで開く）：ファー。コンボは2段と短いが、カットインが強い。K の道は回復（heal＝最大 HP の割合）
+WEAPONS.wand = {
+  name: 'ワンド', range: 'far', maxChain: 2, color: '#6fe6c8',
+  base: ['spark', 'mend', 'comet'],
+  techs: {
+    spark: { name: 'スパーク', hitAt: [200], pow: [1.0], link: 460, dur: 620, brk: 0, branch: { 0: 'twinspark', 2: 'nova' } },
+    twinspark: { name: 'ツインスパーク', hitAt: [160, 320], pow: [0.75, 0.75], link: null, dur: 640, brk: 4, branch: {} },
+    nova: { name: 'ノヴァ', hitAt: [380], pow: [1.8], link: null, dur: 820, brk: 10, branch: {} },
+    mend: { name: 'ヒール', hitAt: [300], pow: [0.5], heal: 0.08, link: 520, dur: 700, brk: 0, branch: { 1: 'bless' } },
+    bless: { name: 'ブレス', hitAt: [300], pow: [0.6], heal: 0.1, link: null, dur: 760, brk: 0, branch: {} },
+    comet: { name: 'コメット', hitAt: [460], pow: [2.0], link: null, dur: 900, brk: 8, branch: {} },
+  },
+  cut: [
+    { name: 'スターカット', pow: 1.5, brk: 21, tp: 20 },
+    { name: 'ムーンヒール', pow: 1.1, brk: 18, tp: 30, heal: 0.15 },
+    { name: 'メテオ', pow: 2.8, brk: 45, tp: 40 },
+  ],
+};
+
 // フィナーレ（大技）。TP 100、自分の番に1回。
 export const FINALE = { name: 'フィナーレ', hitAt: [900], pow: [5], dur: 1300, brk: 30 };
 

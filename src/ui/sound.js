@@ -196,6 +196,18 @@ export const sfx = {
   quench() {
     noise({ dur: 0.5, vol: 0.2, f: 4000, f2: 1500, q: 0.6, type: 'highpass' });
   },
+  // 時の鐘：チク・タク（at は音の時計）とゴーン
+  chimeTick(at, hi) {
+    tone({ at, f: hi ? 2093 : 1568, type: 'square', dur: 0.04, vol: 0.07 });
+    tone({ at, f: hi ? 4186 : 3136, type: 'sine', dur: 0.03, vol: 0.04 });
+  },
+  bell(at) {
+    for (const [f, v, d] of [[220, 0.16, 1.6], [440, 0.08, 1.2], [587, 0.05, 1.0], [880, 0.03, 0.7]]) tone({ at, f, type: 'sine', dur: d, vol: v, attack: 0.006 });
+  },
+  heal() {
+    tone({ f: 784, f2: 1175, type: 'sine', dur: 0.25, vol: 0.12 });
+    tone({ f: 1568, type: 'triangle', dur: 0.3, vol: 0.05, attack: 0.05 });
+  },
   beat(at, accent) {
     tone({ at, f: accent ? 1760 : 1175, type: 'sine', dur: 0.05, vol: 0.12 });
   },

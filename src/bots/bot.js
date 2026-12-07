@@ -105,7 +105,7 @@ export function makeBot(profile, seed = 1) {
   }
 
   // 自分の番：その場その場で押す（技が終わったら次、つなぎ目が来たらリンク）
-  const SEQ = { blade: [0, 0, 1, 2], bow: [0, 2, 2], lance: [0, 0, 2], axe: [0, 2] };
+  const SEQ = { blade: [0, 0, 1, 2], bow: [0, 2, 2], lance: [0, 0, 2], axe: [0, 2], wand: [0, 2] };
   let linkTok = null;
   function playerThink(st, now) {
     const tr = st.turn;
@@ -116,10 +116,11 @@ export function makeBot(profile, seed = 1) {
       if (c.finale || c.linked || c.failed || c.tok === linkTok) return;
       const W = WEAPONS[c.weapon];
       const seq = SEQ[c.weapon] ?? [0, 1, 2];
-      if (c.node.link == null || c.chain >= W.maxChain || c.chain >= seq.length) return;
+      if (c.node.link == null || c.chain >= W.maxChain + st.tune.chainAdd || c.chain >= seq.length) return;
       linkTok = c.tok;
       const base = p.weapons.indexOf(c.weapon) * 3;
-      push(Math.max(now + 1, c.s + c.node.link + noise()), 'k' + (base + seq[c.chain]));
+      const k = c.nodeId === 'mend' ? 1 : seq[c.chain]; // ヒールはブレスへ
+      push(Math.max(now + 1, c.s + c.node.link + noise()), 'k' + (base + k));
       return;
     }
     if (now < tr.busyUntil || tr.ending) return;
@@ -133,6 +134,12 @@ export function makeBot(profile, seed = 1) {
     ws.sort((a, b) => b.m - a.m || a.i - b.i);
     const best = ws[0];
     const seq = SEQ[best.w] ?? [0, 1, 2];
+    // ワンドを持っていて HP が半分より下なら、ヒールから
+    const wi = p.weapons.indexOf('wand');
+    if (wi >= 0 && p.hp < p.maxHp * 0.5) {
+      push(now + 150 + Math.abs(noise()), 'k' + (wi * 3 + 1));
+      return;
+    }
     push(now + 150 + Math.abs(noise()), 'k' + (best.i * 3 + seq[0]));
   }
 

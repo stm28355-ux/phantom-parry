@@ -20,6 +20,14 @@ export const ARMOR = {
     name: 'うろこの鎧', region: 2, weight: 'heavy', text: 'HP＋34・ディフェンス＋5・スピード−4・ガードで受ける量 −6%（重い）',
     mod: { hp: 34, def: 5, spd: -4, tune: { guardMul: -0.06 } }, cost: { tide_salt: 6, eel_scale: 2 },
   },
+  spring_cloak: {
+    name: 'ぜんまいの外套', region: 3, weight: 'light', text: 'HP＋24・スピード＋9・ディフェンス＋2（軽い）',
+    mod: { hp: 24, spd: 9, def: 2 }, cost: { clock_gear: 6, knight_spring: 1 },
+  },
+  tower_plate: {
+    name: '時計塔の鎧', region: 3, weight: 'heavy', text: 'HP＋50・ディフェンス＋7・スピード−5・ガードで受ける量 −8%（重い）',
+    mod: { hp: 50, def: 7, spd: -5, tune: { guardMul: -0.08 } }, cost: { clock_gear: 6, knight_spring: 2 },
+  },
 };
 
 export const ACCS = {
@@ -54,5 +62,21 @@ export const ACCS = {
   undertow: {
     name: '引き潮の鎖', region: 2, text: 'カウンターの威力 コンボ1つごと ＋0.15、そのかわりパリィの幅 前後 −10ms',
     mod: { tune: { counterPer: 0.15, parryEarly: -10, parryLate: -10 } }, cost: { buoy_bell: 2, captain_compass: 1 },
+  },
+  pendulum: {
+    name: 'ふりこの耳飾り', region: 3, text: 'パリィの幅 前後 ＋10ms',
+    mod: { tune: { parryEarly: 10, parryLate: 10 } }, cost: { clock_gear: 4, cuckoo_plume: 1 },
+  },
+  chime_pendant: {
+    name: '鐘のペンダント', region: 3, text: 'パリィの TP ＋4・パリィのブレイク ＋6',
+    mod: { tune: { tpParry: 4, parryBrk: 6 } }, cost: { clock_gear: 4, cuckoo_plume: 1 },
+  },
+  hourglass: {
+    name: '砂時計', region: 3, text: 'コンボの長さの上限 ＋1（どの武器も1段長くつなげる）',
+    mod: { tune: { chainAdd: 1 } }, cost: { cuckoo_plume: 2 },
+  },
+  stopped_hand: {
+    name: '止まった針', region: 3, text: 'フィナーレの威力 ×1.4、そのかわりディフェンス −4',
+    mod: { def: -4, tune: { finaleMul: 0.4 } }, cost: { cuckoo_plume: 2, keeper_key: 1 },
   },
 };

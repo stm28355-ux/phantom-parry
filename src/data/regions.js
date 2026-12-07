@@ -85,6 +85,42 @@ export const REGIONS = [
       },
     ],
   },
+  {
+    id: 3,
+    name: 'クロックタワー',
+    dream: '止まらない時計塔',
+    material: 'clock_gear',
+    bossMat: 'keeper_key',
+    unlock: 'wand',
+    color: '#e0c070',
+    quests: [
+      {
+        id: 'r3q1', name: '止まらない秒針', text: '時計塔の夢では、秒針が止まらない。歯車の騎士が見回りをしている。',
+        battles: ['gearmouse', 'tickbat', 'gearmouse', 'clockknight'],
+        medals: [{ kind: 'nohit' }, { kind: 'parry', n: 6 }, { kind: 'time', sec: 300 }],
+      },
+      {
+        id: 'r3q2', name: '鳩時計の塔', text: '鳩時計の窓から、鐘の音に合わせて鷹が飛び出してくる。',
+        battles: ['tickbat', 'chimegolem', 'tickbat', 'cuckoohawk'],
+        medals: [{ kind: 'nohit' }, { kind: 'parry', n: 7 }, { kind: 'time', sec: 300 }],
+      },
+      {
+        id: 'r3q3', name: '歯車の回廊', text: '回廊の歯車がかみ合わない。その奥で騎士が荒ぶっている。',
+        battles: ['chimegolem', 'gearmouse', 'clockknight_x'],
+        medals: [{ kind: 'nohit' }, { kind: 'parry', n: 7 }, { kind: 'time', sec: 330 }],
+      },
+      {
+        id: 'r3q4', name: '真夜中の鐘楼', text: '真夜中の鐘が鳴りやまない。鐘楼の上で鷹が荒ぶっている。',
+        battles: ['gearmouse', 'chimegolem', 'tickbat', 'cuckoohawk_x'],
+        medals: [{ kind: 'nohit' }, { kind: 'parry', n: 8 }, { kind: 'time', sec: 330 }],
+      },
+      {
+        id: 'r3q5', name: '時の番人', text: '時計を止めないのは、朝が来るのをこわがる時の番人だった。',
+        battles: ['tickbat', 'chimegolem', 'gearmouse', 'timekeeper'],
+        medals: [{ kind: 'nohit' }, { kind: 'parry', n: 8 }, { kind: 'time', sec: 390 }],
+      },
+    ],
+  },
 ];
 
 // 素材の名前（画面に出す）
@@ -97,6 +133,10 @@ export const MATERIALS = {
   eel_scale: { name: 'うねりの鱗', region: 2 },
   buoy_bell: { name: 'ブイの鐘', region: 2 },
   captain_compass: { name: '船長の羅針盤', region: 2 },
+  clock_gear: { name: '時計塔の歯車', region: 3 },
+  knight_spring: { name: '騎士のぜんまい', region: 3 },
+  cuckoo_plume: { name: 'カッコウの尾羽', region: 3 },
+  keeper_key: { name: '時の鍵', region: 3 },
 };
 
 // 敵を倒したときの素材（運なし：決まった物が決まった数）
@@ -117,6 +157,14 @@ export const DROPS = {
   tideeel_x: { eel_scale: 2 },
   buoyknight_x: { buoy_bell: 2 },
   ghostcaptain: { captain_compass: 2 },
+  gearmouse: { clock_gear: 2 },
+  tickbat: { clock_gear: 2 },
+  chimegolem: { clock_gear: 2 },
+  clockknight: { knight_spring: 1 },
+  cuckoohawk: { cuckoo_plume: 1 },
+  clockknight_x: { knight_spring: 2 },
+  cuckoohawk_x: { cuckoo_plume: 2 },
+  timekeeper: { keeper_key: 2 },
 };
 
 export function findQuest(id) {

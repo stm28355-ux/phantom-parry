@@ -83,6 +83,33 @@ function bubbles(g, t, x, y, n) {
   }
   g.restore();
 }
+// 歯車（rot で回る。hole で真ん中に穴）
+function gear(g, x, y, r, teeth, rot, color, hole) {
+  g.save();
+  g.translate(x, y);
+  g.rotate(rot);
+  g.fillStyle = color;
+  g.beginPath();
+  for (let i = 0; i < teeth * 2; i++) {
+    const a0 = (i / (teeth * 2)) * Math.PI * 2;
+    const a1 = ((i + 1) / (teeth * 2)) * Math.PI * 2;
+    const rad = i % 2 ? r * 0.8 : r;
+    g.arc(0, 0, rad, a0, a1);
+  }
+  g.closePath();
+  g.fill();
+  g.fillStyle = 'rgba(255,255,255,0.25)';
+  g.beginPath();
+  g.arc(-r * 0.2, -r * 0.2, r * 0.45, 0, Math.PI * 2);
+  g.fill();
+  if (hole) {
+    g.fillStyle = shade(color, -0.5);
+    g.beginPath();
+    g.arc(0, 0, r * 0.25, 0, Math.PI * 2);
+    g.fill();
+  }
+  g.restore();
+}
 // 荒ぶる型のオーラ（絵の後ろ）
 function wildAura(g, t, h) {
   g.save();
@@ -1046,11 +1073,577 @@ export const ENEMY_ART = {
     g.arc(0, fy - 164, 5, 0.1 * Math.PI, 0.9 * Math.PI);
     g.stroke();
   },
+
+  // ── 地域3 クロックタワー ──
+  gearmouse(g, t, ws, color) {
+    const up = ws?.phase === 'windup' ? ws.k : ws?.phase === 'release' ? 1 - ws.k : 0;
+    const bob = Math.sin(t / 260) * 2;
+    // しっぽ
+    g.strokeStyle = shade(color, -0.35);
+    g.lineWidth = 5;
+    g.lineCap = 'round';
+    g.beginPath();
+    g.moveTo(-30, -18);
+    g.bezierCurveTo(-66, -14, -70, -52, -48, -60);
+    g.stroke();
+    // 背中のねじ（回る）
+    g.save();
+    g.translate(0, -76 + bob);
+    g.fillStyle = '#b8862b';
+    g.fillRect(-3, 0, 6, 12);
+    g.scale(Math.cos(t / 300), 1);
+    g.fillStyle = '#e6b84f';
+    ell(g, -11, -4, 10, 7);
+    ell(g, 11, -4, 10, 7);
+    g.fillStyle = '#7a5a20';
+    ell(g, -11, -4, 4, 3);
+    ell(g, 11, -4, 4, 3);
+    g.restore();
+    // 足
+    g.fillStyle = shade(color, -0.45);
+    ell(g, -18, -4, 11, 6);
+    ell(g, 18, -4, 11, 6);
+    // 胴
+    const bg = g.createRadialGradient(-12, -54 + bob, 6, 0, -36 + bob, 48);
+    bg.addColorStop(0, shade(color, 0.45));
+    bg.addColorStop(1, shade(color, -0.15));
+    g.fillStyle = bg;
+    ell(g, 0, -36 + bob, 40, 32);
+    g.fillStyle = shade(color, 0.6);
+    ell(g, 0, -26 + bob, 22, 16);
+    // 耳
+    for (const s of [-1, 1]) {
+      g.fillStyle = shade(color, -0.05);
+      ell(g, s * 26, -70 + bob, 17, 16);
+      g.fillStyle = '#f3b8c8';
+      ell(g, s * 26, -69 + bob, 10, 9);
+    }
+    // 顔
+    sleepyEyes(g, 11, -48 + bob, 5, '#3a2a14');
+    blush(g, 20, -40 + bob, 5);
+    g.fillStyle = '#e88aa0';
+    ell(g, 0, -42 + bob, 4, 3);
+    g.strokeStyle = 'rgba(80,60,30,0.6)';
+    g.lineWidth = 1.2;
+    for (const s of [-1, 1])
+      for (const dy of [-2, 2]) {
+        g.beginPath();
+        g.moveTo(s * 8, -41 + bob + dy);
+        g.lineTo(s * 24, -43 + bob + dy * 2);
+        g.stroke();
+      }
+    // 抱えた歯車（溜めで頭の上へ）
+    gear(g, 30 - 30 * up, -30 - 66 * up + bob, 17, 10, t / 400, '#d9a441', true);
+    g.fillStyle = shade(color, 0.2);
+    ell(g, 22 - 26 * up, -30 - 54 * up + bob, 7, 6);
+  },
+
+  tickbat(g, t, ws, color) {
+    const flap = Math.sin(t / 120);
+    const spread = ws?.phase === 'windup' ? ws.k : ws?.phase === 'release' ? 1 - ws.k : 0;
+    const hy = -78 + Math.sin(t / 420) * 6;
+    // ふりこ（下でゆれる）
+    g.save();
+    g.translate(0, hy + 26);
+    g.rotate(Math.sin(t / 500) * 0.5);
+    g.strokeStyle = '#b8862b';
+    g.lineWidth = 2.5;
+    g.beginPath();
+    g.moveTo(0, 0);
+    g.lineTo(0, 44);
+    g.stroke();
+    g.fillStyle = '#e6b84f';
+    ell(g, 0, 50, 9, 9);
+    g.fillStyle = 'rgba(255,255,255,0.5)';
+    ell(g, -3, 47, 3, 3);
+    g.restore();
+    // 羽
+    for (const s of [-1, 1]) {
+      g.save();
+      g.translate(s * 26, hy - 4);
+      g.scale(s, 1);
+      g.rotate(-0.2 - 0.35 * flap - 0.5 * spread);
+      const wg = g.createLinearGradient(0, -30, 70, 20);
+      wg.addColorStop(0, shade(color, -0.2));
+      wg.addColorStop(1, shade(color, -0.55));
+      g.fillStyle = wg;
+      g.beginPath();
+      g.moveTo(0, -12);
+      g.quadraticCurveTo(40, -46, 74, -22);
+      g.quadraticCurveTo(62, -12, 64, 2);
+      g.quadraticCurveTo(50, -6, 44, 8);
+      g.quadraticCurveTo(30, -2, 22, 14);
+      g.quadraticCurveTo(10, 4, 0, 10);
+      g.closePath();
+      g.fill();
+      g.strokeStyle = shade(color, 0.25);
+      g.lineWidth = 1.5;
+      g.beginPath();
+      g.moveTo(2, -6);
+      g.lineTo(64, -16);
+      g.moveTo(2, -2);
+      g.lineTo(44, 4);
+      g.stroke();
+      g.restore();
+    }
+    // 耳
+    g.fillStyle = shade(color, -0.25);
+    for (const s of [-1, 1]) {
+      g.beginPath();
+      g.moveTo(s * 14, hy - 26);
+      g.lineTo(s * 26, hy - 48);
+      g.lineTo(s * 30, hy - 20);
+      g.fill();
+    }
+    // 懐中時計の体
+    g.fillStyle = '#b8862b';
+    ell(g, 0, hy, 32, 32);
+    g.fillStyle = '#e6b84f';
+    ell(g, 0, hy, 29, 29);
+    const fg = g.createRadialGradient(-8, hy - 10, 4, 0, hy, 26);
+    fg.addColorStop(0, '#fffaf0');
+    fg.addColorStop(1, '#e8dcc0');
+    g.fillStyle = fg;
+    ell(g, 0, hy, 25, 25);
+    g.fillStyle = '#7a6a4a';
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2;
+      ell(g, Math.cos(a) * 20, hy + Math.sin(a) * 20, i % 3 ? 1.2 : 2.2, i % 3 ? 1.2 : 2.2);
+    }
+    // 針
+    g.strokeStyle = '#3a2a14';
+    g.lineCap = 'round';
+    g.lineWidth = 2.5;
+    g.beginPath();
+    g.moveTo(0, hy);
+    g.lineTo(Math.cos(t / 900) * 15, hy + Math.sin(t / 900) * 15);
+    g.stroke();
+    g.lineWidth = 1.5;
+    g.beginPath();
+    g.moveTo(0, hy);
+    g.lineTo(Math.cos(t / 160) * 19, hy + Math.sin(t / 160) * 19);
+    g.stroke();
+    // 顔（文字盤の上の方）
+    sleepyEyes(g, 9, hy - 8, 4, '#3a2a14');
+    blush(g, 15, hy - 1, 4);
+    g.fillStyle = '#fff';
+    for (const s of [-1, 1]) {
+      g.beginPath();
+      g.moveTo(s * 4 - 2, hy + 4);
+      g.lineTo(s * 4 + 2, hy + 4);
+      g.lineTo(s * 4, hy + 9);
+      g.fill();
+    }
+  },
+
+  chimegolem(g, t, ws, color) {
+    const up = ws?.phase === 'windup' ? ws.k : ws?.phase === 'release' ? 1 - ws.k : 0;
+    // 足
+    g.fillStyle = '#6a6070';
+    rr(g, -36, -14, 24, 14, 5);
+    g.fill();
+    rr(g, 12, -14, 24, 14, 5);
+    g.fill();
+    // 腕（石の振り子。溜めで上がる）
+    for (const s of [-1, 1]) {
+      g.save();
+      g.translate(s * 44, -78);
+      g.rotate(s * (0.25 + 1.6 * up) + Math.sin(t / 600) * 0.06 * s);
+      g.fillStyle = '#7d7488';
+      rr(g, -9, 0, 18, 40, 8);
+      g.fill();
+      g.fillStyle = '#b8862b';
+      g.fillRect(-10, 16, 20, 5);
+      g.fillStyle = '#958aa3';
+      ell(g, 0, 50, 16, 14);
+      g.fillStyle = 'rgba(255,255,255,0.18)';
+      ell(g, -5, 45, 6, 5);
+      g.restore();
+    }
+    // 鐘の体
+    const bg = g.createLinearGradient(-48, 0, 48, 0);
+    bg.addColorStop(0, shade(color, -0.45));
+    bg.addColorStop(0.35, shade(color, 0.35));
+    bg.addColorStop(0.6, color);
+    bg.addColorStop(1, shade(color, -0.55));
+    g.fillStyle = bg;
+    g.beginPath();
+    g.moveTo(-50, -14);
+    g.bezierCurveTo(-46, -50, -38, -104, 0, -110);
+    g.bezierCurveTo(38, -104, 46, -50, 50, -14);
+    g.closePath();
+    g.fill();
+    g.fillStyle = shade(color, -0.3);
+    rr(g, -54, -20, 108, 10, 5);
+    g.fill();
+    g.fillStyle = shade(color, 0.5);
+    g.fillRect(-40, -22, 80, 2);
+    // てっぺんの輪
+    g.strokeStyle = shade(color, -0.35);
+    g.lineWidth = 5;
+    g.beginPath();
+    g.arc(0, -114, 8, Math.PI, 0);
+    g.stroke();
+    // 顔
+    sleepyEyes(g, 14, -66, 6, '#3a2a14');
+    blush(g, 24, -56, 6);
+    g.fillStyle = '#3a2a14';
+    ell(g, 0, -48, 5 + 3 * up, 4 + 4 * up);
+    // ひび（石）
+    g.strokeStyle = 'rgba(60,40,20,0.35)';
+    g.lineWidth = 1.5;
+    g.beginPath();
+    g.moveTo(-30, -84);
+    g.lineTo(-24, -76);
+    g.lineTo(-28, -68);
+    g.stroke();
+  },
+
+  clockknight(g, t, ws, color) {
+    const up = ws?.phase === 'windup' ? ws.k : ws?.phase === 'release' ? 1 - ws.k : 0;
+    const sway = Math.sin(t / 700) * 0.03;
+    g.rotate(sway);
+    // マント
+    const cg = g.createLinearGradient(0, -120, 0, 0);
+    cg.addColorStop(0, '#5a2a4a');
+    cg.addColorStop(1, '#2a1430');
+    g.fillStyle = cg;
+    g.beginPath();
+    g.moveTo(-30, -108);
+    g.quadraticCurveTo(-56, -40, -48, 0);
+    g.lineTo(48, 0);
+    g.quadraticCurveTo(56, -40, 30, -108);
+    g.closePath();
+    g.fill();
+    // 脚
+    g.fillStyle = '#4a5068';
+    rr(g, -24, -40, 18, 40, 5);
+    g.fill();
+    rr(g, 6, -40, 18, 40, 5);
+    g.fill();
+    // 胴よろい
+    const ag = g.createLinearGradient(-34, 0, 34, 0);
+    ag.addColorStop(0, '#3a4058');
+    ag.addColorStop(0.4, '#8c96b4');
+    ag.addColorStop(1, '#2a3044');
+    g.fillStyle = ag;
+    rr(g, -32, -112, 64, 76, 14);
+    g.fill();
+    g.fillStyle = color;
+    g.fillRect(-32, -60, 64, 7);
+    // 長針の剣（右。溜めで振りかぶる）
+    g.save();
+    g.translate(36, -84);
+    g.rotate(0.35 - 2.0 * up);
+    g.fillStyle = '#6a4a20';
+    g.fillRect(-3, -4, 6, 18);
+    g.fillStyle = color;
+    g.fillRect(-12, -8, 24, 5);
+    const sg = g.createLinearGradient(-6, 0, 6, 0);
+    sg.addColorStop(0, '#f4f6ff');
+    sg.addColorStop(1, '#8f9cc0');
+    g.fillStyle = sg;
+    g.beginPath();
+    g.moveTo(-5, -8);
+    g.lineTo(-7, -70);
+    g.lineTo(0, -96);
+    g.lineTo(7, -70);
+    g.lineTo(5, -8);
+    g.closePath();
+    g.fill();
+    g.fillStyle = color;
+    ell(g, 0, -72, 6, 6);
+    g.restore();
+    // 文字盤の盾（左）
+    g.save();
+    g.translate(-44, -70);
+    g.fillStyle = shade(color, -0.35);
+    ell(g, 0, 0, 30, 30);
+    g.fillStyle = '#f6eed8';
+    ell(g, 0, 0, 25, 25);
+    g.fillStyle = '#5a4a2a';
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2;
+      g.fillRect(Math.cos(a) * 20 - 1.5, Math.sin(a) * 20 - 1.5, 3, 3);
+    }
+    g.strokeStyle = '#3a2a14';
+    g.lineWidth = 2.5;
+    g.lineCap = 'round';
+    g.beginPath();
+    g.moveTo(0, 0);
+    g.lineTo(Math.cos(t / 1200) * 13, Math.sin(t / 1200) * 13);
+    g.moveTo(0, 0);
+    g.lineTo(Math.cos(t / 200) * 19, Math.sin(t / 200) * 19);
+    g.stroke();
+    g.restore();
+    // かぶと
+    const hg = g.createLinearGradient(-22, -150, 22, -112);
+    hg.addColorStop(0, '#a8b2d0');
+    hg.addColorStop(1, '#4a5270');
+    g.fillStyle = hg;
+    g.beginPath();
+    g.arc(0, -126, 22, Math.PI, 0);
+    g.lineTo(22, -110);
+    g.lineTo(-22, -110);
+    g.closePath();
+    g.fill();
+    g.fillStyle = '#14102a';
+    g.fillRect(-15, -128, 30, 7);
+    g.save();
+    glow(g, '#ffd166', 8 + 10 * up);
+    g.fillStyle = '#ffd166';
+    g.fillRect(-11, -127, 7, 4);
+    g.fillRect(4, -127, 7, 4);
+    g.restore();
+    // 羽飾り（歯車の形）
+    gear(g, 0, -152, 9, 8, t / 900, color, true);
+  },
+
+  cuckoohawk(g, t, ws, color) {
+    const spread = ws?.phase === 'windup' ? ws.k : ws?.phase === 'release' ? 1 - ws.k : 0;
+    // 鳩時計の家（後ろ）
+    g.fillStyle = '#5a3a24';
+    rr(g, -40, -96, 80, 82, 6);
+    g.fill();
+    g.fillStyle = '#7a5032';
+    g.beginPath();
+    g.moveTo(-54, -92);
+    g.lineTo(0, -132);
+    g.lineTo(54, -92);
+    g.closePath();
+    g.fill();
+    g.fillStyle = '#3e2616';
+    g.fillRect(-46, -96, 92, 6);
+    // おもり（まつぼっくり）
+    for (const [x, len] of [[-22, 18 + 6 * Math.sin(t / 900)], [22, 26 - 6 * Math.sin(t / 900)]]) {
+      g.strokeStyle = '#b8862b';
+      g.lineWidth = 1.5;
+      g.beginPath();
+      g.moveTo(x, -14);
+      g.lineTo(x, -14 + len);
+      g.stroke();
+      g.fillStyle = '#8a5a2a';
+      ell(g, x, -8 + len, 5, 9);
+    }
+    // 羽
+    for (const s of [-1, 1]) {
+      g.save();
+      g.translate(s * 22, -78);
+      g.scale(s, 1);
+      g.rotate(-0.15 - 0.9 * spread + Math.sin(t / 240) * 0.08);
+      const wg = g.createLinearGradient(0, 0, 80, 0);
+      wg.addColorStop(0, color);
+      wg.addColorStop(1, shade(color, -0.45));
+      g.fillStyle = wg;
+      g.beginPath();
+      g.moveTo(0, -8);
+      g.quadraticCurveTo(46, -34, 82, -10);
+      g.lineTo(70, -2);
+      g.lineTo(78, 6);
+      g.lineTo(62, 10);
+      g.lineTo(66, 18);
+      g.lineTo(46, 16);
+      g.quadraticCurveTo(20, 18, 0, 10);
+      g.closePath();
+      g.fill();
+      g.restore();
+    }
+    // 体（扉から乗り出す）
+    const bg = g.createRadialGradient(-8, -84, 6, 0, -72, 40);
+    bg.addColorStop(0, shade(color, 0.4));
+    bg.addColorStop(1, shade(color, -0.2));
+    g.fillStyle = bg;
+    ell(g, 0, -70, 28, 34);
+    g.fillStyle = '#fff1dc';
+    ell(g, 0, -60, 16, 20);
+    g.strokeStyle = shade(color, -0.1);
+    g.lineWidth = 1.5;
+    for (let r = 0; r < 3; r++) {
+      g.beginPath();
+      g.arc(0, -70 + r * 9, 9, 0.2 * Math.PI, 0.8 * Math.PI);
+      g.stroke();
+    }
+    // 頭
+    g.fillStyle = shade(color, 0.1);
+    ell(g, 0, -108, 22, 20);
+    g.fillStyle = shade(color, -0.25);
+    g.beginPath();
+    g.moveTo(-10, -126);
+    g.lineTo(-2, -142);
+    g.lineTo(4, -126);
+    g.lineTo(12, -138);
+    g.lineTo(14, -122);
+    g.fill();
+    // 目（半分閉じ・鋭い）
+    for (const s of [-1, 1]) {
+      g.fillStyle = '#fff6c8';
+      ell(g, s * 9, -110, 6, 5 - 2 * (1 - spread));
+      g.fillStyle = '#2a1408';
+      ell(g, s * 9, -110, 2.5, 2.5 - (1 - spread));
+      g.strokeStyle = '#2a1408';
+      g.lineWidth = 2;
+      g.beginPath();
+      g.moveTo(s * 3, -116);
+      g.lineTo(s * 15, -113);
+      g.stroke();
+    }
+    // くちばし（溜めで開く）
+    g.fillStyle = '#ffcf5a';
+    g.beginPath();
+    g.moveTo(-6, -102);
+    g.lineTo(6, -102);
+    g.lineTo(0, -92 + 2 * spread);
+    g.fill();
+    g.fillStyle = '#e8a83a';
+    g.beginPath();
+    g.moveTo(-5, -100 + 3 * spread);
+    g.lineTo(5, -100 + 3 * spread);
+    g.lineTo(0, -94 + 5 * spread);
+    g.fill();
+    // 扉（開いている）
+    g.fillStyle = '#7a5032';
+    g.save();
+    g.translate(-30, -46);
+    g.scale(0.4, 1);
+    rr(g, -12, -24, 24, 40, 4);
+    g.fill();
+    g.restore();
+    g.fillStyle = '#ffd166';
+    ell(g, 0, -20, 6, 6);
+  },
+
+  timekeeper(g, t, ws, color) {
+    const up = ws?.phase === 'windup' ? ws.k : ws?.phase === 'release' ? 1 - ws.k : 0;
+    const fy = Math.sin(t / 900) * 4;
+    // 後ろの大きな文字盤（光る）
+    g.save();
+    g.translate(0, -170 + fy);
+    glow(g, '#ffe9a8', 30 + 20 * up);
+    g.fillStyle = 'rgba(255,233,168,0.25)';
+    ell(g, 0, 0, 92, 92);
+    g.shadowBlur = 0;
+    g.fillStyle = '#b8862b';
+    ell(g, 0, 0, 84, 84);
+    const dg = g.createRadialGradient(-20, -24, 10, 0, 0, 80);
+    dg.addColorStop(0, '#fffaf0');
+    dg.addColorStop(1, '#e8d8b0');
+    g.fillStyle = dg;
+    ell(g, 0, 0, 77, 77);
+    g.fillStyle = '#6a5228';
+    g.font = font(15, 800);
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    const ROMAN = ['XII', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI'];
+    for (let i = 0; i < 12; i++) {
+      const a = -Math.PI / 2 + (i / 12) * Math.PI * 2;
+      g.fillText(ROMAN[i], Math.cos(a) * 62, Math.sin(a) * 62);
+    }
+    g.textAlign = 'left';
+    g.textBaseline = 'alphabetic';
+    g.strokeStyle = '#3a2a14';
+    g.lineCap = 'round';
+    g.lineWidth = 5;
+    g.beginPath();
+    g.moveTo(0, 0);
+    g.lineTo(Math.cos(t / 3000 - 1) * 38, Math.sin(t / 3000 - 1) * 38);
+    g.stroke();
+    g.lineWidth = 3;
+    g.beginPath();
+    g.moveTo(0, 0);
+    g.lineTo(Math.cos(t / 500) * 56, Math.sin(t / 500) * 56);
+    g.stroke();
+    g.fillStyle = '#b8862b';
+    ell(g, 0, 0, 6, 6);
+    g.restore();
+    // ローブ
+    const rg = g.createLinearGradient(0, -170, 0, 0);
+    rg.addColorStop(0, '#3a2c6a');
+    rg.addColorStop(1, '#1c1438');
+    g.fillStyle = rg;
+    g.beginPath();
+    g.moveTo(-30, -150 + fy);
+    g.quadraticCurveTo(-64, -60, -60, 0);
+    g.quadraticCurveTo(0, 10, 60, 0);
+    g.quadraticCurveTo(64, -60, 30, -150 + fy);
+    g.closePath();
+    g.fill();
+    g.fillStyle = 'rgba(255,233,168,0.8)';
+    for (const [x, y, r] of [[-30, -40, 3], [24, -70, 2.5], [-14, -100, 2], [36, -24, 2], [-44, -12, 2.5]]) star(g, x, y + fy * 0.5, r);
+    // 砂時計の帯
+    g.fillStyle = color;
+    g.fillRect(-36, -84 + fy, 72, 7);
+    g.save();
+    g.translate(0, -80 + fy);
+    g.fillStyle = '#b8862b';
+    g.fillRect(-9, -12, 18, 3);
+    g.fillRect(-9, 9, 18, 3);
+    g.fillStyle = 'rgba(220,240,255,0.7)';
+    g.beginPath();
+    g.moveTo(-7, -9);
+    g.lineTo(7, -9);
+    g.lineTo(0, 0);
+    g.lineTo(7, 9);
+    g.lineTo(-7, 9);
+    g.lineTo(0, 0);
+    g.closePath();
+    g.fill();
+    g.fillStyle = '#ffd98a';
+    g.beginPath();
+    g.moveTo(-4, 9);
+    g.lineTo(4, 9);
+    g.lineTo(0, 4);
+    g.fill();
+    g.restore();
+    // 鍵の杖（右。溜めで掲げる）
+    g.save();
+    g.translate(48, -96 + fy);
+    g.rotate(0.15 - 0.5 * up);
+    g.fillStyle = '#d9a441';
+    g.fillRect(-3.5, -40 - 30 * up, 7, 130);
+    g.strokeStyle = '#ffd98a';
+    g.lineWidth = 6;
+    g.beginPath();
+    g.arc(0, -56 - 30 * up, 15, 0, Math.PI * 2);
+    g.stroke();
+    g.fillStyle = '#d9a441';
+    g.fillRect(3, 70, 14, 6);
+    g.fillRect(3, 80, 10, 6);
+    g.restore();
+    // フード
+    g.fillStyle = '#2a1f52';
+    g.beginPath();
+    g.moveTo(-34, -132 + fy);
+    g.quadraticCurveTo(-34, -186 + fy, 0, -190 + fy);
+    g.quadraticCurveTo(34, -186 + fy, 34, -132 + fy);
+    g.quadraticCurveTo(0, -122 + fy, -34, -132 + fy);
+    g.fill();
+    // 顔とひげ
+    g.fillStyle = '#f3e2c8';
+    ell(g, 0, -150 + fy, 20, 22);
+    g.fillStyle = '#f6f2ff';
+    g.beginPath();
+    g.moveTo(-18, -146 + fy);
+    g.quadraticCurveTo(-20, -104 + fy, 0, -96 + fy);
+    g.quadraticCurveTo(20, -104 + fy, 18, -146 + fy);
+    g.quadraticCurveTo(0, -136 + fy, -18, -146 + fy);
+    g.fill();
+    g.fillStyle = '#e6e0f4';
+    for (const s of [-1, 1]) ell(g, s * 10, -160 + fy, 9, 3);
+    sleepyEyes(g, 8, -153 + fy, 4.5, '#5a4a6a');
+    // 目の下のくま（眠れない番人）
+    g.strokeStyle = 'rgba(140,110,170,0.5)';
+    g.lineWidth = 1.5;
+    for (const s of [-1, 1]) {
+      g.beginPath();
+      g.arc(s * 8, -147 + fy, 5, 0.2 * Math.PI, 0.8 * Math.PI);
+      g.stroke();
+    }
+  },
 };
 
 // 大きい絵を帯にかからない高さに収める
-const SCALE = { sleepmoth: 0.92, slumberwolf: 0.9, hummingwitch: 0.8, buoyknight: 0.88, ghostcaptain: 0.72 };
-const HEIGHT = { dozelamb: 100, hushowl: 134, sleepmoth: 150, pillowcap: 112, slumberwolf: 150, hummingwitch: 175, drowncrab: 90, bubblefish: 140, anchorghost: 130, tideeel: 150, buoyknight: 155, ghostcaptain: 200 };
+const SCALE = { sleepmoth: 0.92, slumberwolf: 0.9, hummingwitch: 0.8, buoyknight: 0.88, ghostcaptain: 0.72, clockknight: 0.88, cuckoohawk: 0.95, timekeeper: 0.62 };
+const HEIGHT = { dozelamb: 100, hushowl: 134, sleepmoth: 150, pillowcap: 112, slumberwolf: 150, hummingwitch: 175, drowncrab: 90, bubblefish: 140, anchorghost: 130, tideeel: 150, buoyknight: 155, ghostcaptain: 200, gearmouse: 96, tickbat: 140, chimegolem: 118, clockknight: 162, cuckoohawk: 142, timekeeper: 262 };
 
 // id の絵を描く（足元が原点）。見つからなければ楕円
 export function drawEnemyArt(g, id, t, ws, color) {

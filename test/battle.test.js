@@ -267,3 +267,68 @@ test('カウンター（武器なし）にも武器1 の段が乗る', () => {
   };
   assert.ok(hit({ blade: 1.36, bow: 1 }) > hit({ blade: 1, bow: 1 }));
 });
+
+test('時の鐘：鐘の札のアーツの後、最後の当たりから2拍でスラムが落ち、パリィでブレイクが大きくたまる', () => {
+  const st = createBattle({ enemy: 'timekeeper', start: 'enemy', player: { spd: 0, read: 6, hp: 9999 }, seen: Object.keys(ARTS) });
+  const a = st.turn.arts.find((x) => x.chime);
+  assert.ok(a, '鐘のアーツがある');
+  assert.ok(omen(st).some((c) => c.chime), '札に鐘の印');
+  const h = a.hits.find((x) => x.chime);
+  const lastOther = Math.max(...a.hits.filter((x) => !x.chime).map((x) => x.T));
+  assert.equal(h.T - lastOther, 2 * st.tune.chimeBeat);
+  assert.equal(h.kind, 'slam');
+  assert.ok(!a.kinds.includes('slam') || a.hits.some((x) => !x.chime && x.kind === 'slam'), '札の種類に鐘のスラムを混ぜない');
+  st.enemy.brk = 0;
+  advance(st, h.T - 1, []);
+  const brk0 = st.enemy.brk;
+  advance(st, h.T + 100, [{ t: h.T, k: 'guard' }, { t: h.T + 60, k: 'guardUp' }]);
+  assert.equal(h.outcome, 'parry');
+  assert.ok(st.enemy.brk - brk0 >= 2 * st.tune.parryBrk || st.stats.breaks > 0);
+});
+
+test('ワンド：ヒールとムーンヒールで HP が戻る（最大まで）', () => {
+  const st = createBattle({ enemy: 'dozelamb', player: { hp: 200, weapons: ['wand', 'blade'] } });
+  st.player.hp = 100;
+  advance(st, 1200, [{ t: 100, k: 'k1' }]);
+  assert.equal(st.player.hp, 100 + Math.round(200 * 0.08));
+  assert.ok(st.events.some((e) => e.type === 'heal') || st.stats.healed > 0);
+  const st2 = createBattle({ enemy: 'dozelamb', player: { hp: 200, weapons: ['wand', 'blade'] } });
+  st2.player.hp = 199;
+  advance(st2, 1200, [{ t: 100, k: 'k1' }]);
+  assert.equal(st2.player.hp, 200, '最大を越えない');
+  const st3 = enemyTurn(3, { player: { spd: 12, hp: 200, weapons: ['wand', 'blade'] } });
+  st3.player.tp = 60;
+  st3.player.hp = 100;
+  const a = st3.turn.arts[0];
+  advance(st3, a.gapFrom + 200, [{ t: a.hits[0].T, k: 'guard' }, { t: a.gapFrom + 100, k: 'k1' }]);
+  assert.equal(st3.stats.cut, 1);
+  assert.ok(st3.player.hp >= 100 + Math.round(200 * 0.15) - 1);
+});
+
+test('砂時計：コンボの長さの上限が1段のびる', () => {
+  const run = (chainAdd) => {
+    const st = createBattle({ enemy: 'dozelamb', tune: { chainAdd }, player: { weapons: ['axe', 'blade'] } });
+    // アックス：チョップ（リンク 520）→ J ダブルチョップ（締め）なので、K のクリーヴ（リンク 560）→ K ワールウィンド
+    advance(st, 3000, [{ t: 100, k: 'k1' }, { t: 100 + 560, k: 'k1' }]);
+    return st.stats.link;
+  };
+  assert.equal(run(0), 1);
+  const st = createBattle({ enemy: 'dozelamb', player: { weapons: ['wand', 'blade'] } });
+  // ワンドは2段：スパーク → J ツインスパーク（締め）
+  advance(st, 3000, [{ t: 100, k: 'k0' }, { t: 100 + 460, k: 'k0' }]);
+  assert.equal(st.stats.link, 1);
+  const lim = (add) => {
+    const s2 = createBattle({ enemy: 'dozelamb', tune: { chainAdd: add }, player: { weapons: ['blade', 'bow'] } });
+    // ブレード J J J J J：4段まで（5つ目はつながらない）
+    const ins = [{ t: 100, k: 'k0' }];
+    let t = 100;
+    for (const L of [400, 400, 400, 400]) {
+      t += L;
+      ins.push({ t, k: 'k0' });
+    }
+    advance(s2, 6000, ins);
+    return s2.stats.link;
+  };
+  assert.equal(lim(0), 3, "ブレードは4段（リンク3回）まで");
+  assert.equal(lim(1), 4, "砂時計で5段（リンク4回）");
+});

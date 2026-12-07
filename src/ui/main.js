@@ -106,7 +106,7 @@ function startBattle(enemyId, from = 'title', extra = {}) {
     t0: performance.now() + 500,
     pausedTotal: 0, paused: false, pauseAt: 0,
     inbox: [], sHeld: false, lastS: -1e9,
-    cued: new WeakSet(), gapCued: new WeakSet(), pred: new Map(), skip: false, seenN: st.seen.size,
+    cued: new WeakSet(), gapCued: new WeakSet(), chimeCued: new WeakSet(), pred: new Map(), skip: false, seenN: st.seen.size,
     usedTech: false, endAt: 0, lastFrame: performance.now(),
   };
   show('battle');
@@ -203,6 +203,20 @@ function cues(bt) {
     const color = { thrust: 1, sweep: 0.9, wave: 0.75, slam: 0.6, grab: 1.15, lowgrab: 0.68 }[a.kind] ?? 1;
     sfx.windup(audioAt(s, bt), (a.release - s) / 1000 / B.speed, color);
     sfx.release(audioAt(a.release, bt));
+  }
+  // 時の鐘：最後の当たりから チク・タク・ゴーン（3拍目にスラムが届く）
+  for (const a of tr.arts) {
+    if (!a.chime || B.chimeCued.has(a)) continue;
+    const h = a.hits.find((x) => x.chime);
+    const beat = B.st.tune.chimeBeat;
+    if (bt < h.T - 2 * beat - 150) continue;
+    B.chimeCued.add(a);
+    sfx.chimeTick(audioAt(h.T - 2 * beat, bt), false);
+    sfx.chimeTick(audioAt(h.T - beat, bt), true);
+    sfx.bell(audioAt(h.T, bt));
+    pop('チク', 560, ENEMY_Y - 70, '#ffd98a', 22, 450, h.T - 2 * beat);
+    pop('タク', 720, ENEMY_Y - 70, '#ffd98a', 22, 450, h.T - beat);
+    pop('ゴーン', 640, ENEMY_Y - 90, '#ffb347', 34, 700, h.T);
   }
   for (const a of tr.arts) {
     if (a.gapFrom == null || B.gapCued.has(a) || bt < a.gapFrom - 150) continue;
@@ -321,6 +335,10 @@ function handleEvents(bt) {
         pop(ev.combo >= 5 ? `カウンター ${ev.dmg}` : String(ev.dmg), 640, ENEMY_Y - 20, ev.combo >= 10 ? '#7fe8ff' : '#dff8ff', 22 + Math.min(20, ev.combo), 1000);
         V.slashes.push({ t0: ev.t, ang: -0.6, color: '#7fe8ff' });
         if (ev.combo >= 10) shake(ev.t, 6 + ev.combo / 3, 260);
+        break;
+      case 'heal':
+        sfx.heal();
+        pop(`＋${ev.n}`, V.px, PLAYER_Y - 30, '#6fe6c8', 26, 900);
         break;
       case 'cutMiss':
         pop('ギャップの外', 1100, 490, '#a9b4c8', 15, 500);
@@ -1208,7 +1226,7 @@ function renderEquipDetail(w) {
   const techs = W.base
     .map((id, k) => {
       const T = W.techs[id];
-      const num = (X) => `×${X.pow.reduce((a, b) => a + b, 0).toFixed(1)}${X.brk ? ` ブレイク${X.brk}` : ''}`;
+      const num = (X) => `×${X.pow.reduce((a, b) => a + b, 0).toFixed(1)}${X.brk ? ` ブレイク${X.brk}` : ''}${X.heal ? ` 回復${Math.round(X.heal * 100)}%` : ''}`;
       const br = Object.entries(T.branch || {}).map(([kk, n]) => `→ ${'JKL'[kk]} で ${W.techs[n].name}（${num(W.techs[n])}）`).join('　');
       return `<li><b>${'JKL'[k]}</b><span>${T.name}${T.link == null ? '（締め）' : ''} <i class="num">${num(T)}</i></span><small>${br}</small></li>`;
     })
@@ -1216,8 +1234,9 @@ function renderEquipDetail(w) {
   $('equip-detail').innerHTML = `<h3 style="color:${W.color}">${W.name}<small>段${x.tier} ${starStr(x.stars)}　威力 ×${tierMul(x.tier, x.stars).toFixed(2)}</small></h3>
     <p class="story">${WEAPON_TEXT[w]}。得意の距離 ${RANGE_TEXT[W.range]}、コンボ ${W.maxChain}段</p>
     <h4>技<small>武器2 なら U・I・O</small></h4><ul class="techs">${techs}</ul>
-    <h4>カットイン<small>敵の番のギャップで。ブレイクが大きい（ブレイクで敵の番が止まる）</small></h4><div class="reward">${W.cut.map((c) => `<span class="chip">${c.name} TP${Math.round(c.tp * (1 + (playerFor(G).tuneAdd.cutTpMul || 0)))}・×${c.pow}・ブレイク${c.brk}</span>`).join('')}</div>
-    <p class="story">フィナーレ（Space、TP 100）：×${FINALE.pow[0]}・ブレイク${FINALE.brk}。倍率はアタックに掛かる（ほかに段・コンボ・距離）</p>`;
+    <h4>カットイン<small>敵の番のギャップで。ブレイクが大きい（ブレイクで敵の番が止まる）</small></h4><div class="reward">${W.cut.map((c) => `<span class="chip">${c.name} TP${Math.round(c.tp * (1 + (playerFor(G).tuneAdd.cutTpMul || 0)))}・×${c.pow}・ブレイク${c.brk}${c.heal ? `・回復${Math.round(c.heal * 100)}%` : ''}</span>`).join('')}</div>
+    <p class="story">技とカットインの倍率はアタックに掛かる（ほかに段・★・コンボ・距離）。</p>
+    <p class="story">フィナーレ（Space、TP 100）はどの武器でも同じ：×${FINALE.pow[0]}・ブレイク${FINALE.brk}。強さは武器1 の段と★で上がり、距離では下がらない（パリィのカウンターも同じ）</p>`;
 }
 $('equip-menu').addEventListener('focusin', (e) => {
   const b = e.target.closest('button');

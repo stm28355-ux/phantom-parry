@@ -20,6 +20,9 @@ export const DEFAULT_TUNE = Object.freeze({
   tpLink: 3,
   guardMul: 0.2, // ガードで受ける量
   cutTpMul: 1, // カットインの TP の掛け
+  chainAdd: 0, // コンボの長さの上限に足す（砂時計）
+  finaleMul: 1, // フィナーレの威力の掛け
+  chimeBeat: 500, // 時の鐘：チク・タク・ゴーンの間（ms）
   travel: Object.freeze({ far: 1200, mid: 900, near: 600 }), // 届くまでの時間
 });
 

@@ -306,6 +306,8 @@ export function planChain(st, t0, commit) {
     // まどろみ：決まった番目のアーツは、札が眠って（伏せて）始まるまで見えない
     const sleep = !!e.def.drowse && rot % e.def.drowse.every === e.def.drowse.every - 1;
     const sway = e.def.sway && rot % e.def.sway.every === e.def.sway.every - 1 ? (Math.floor(rot / e.def.sway.every) % 2 ? 1 : -1) : 0;
+    // 時の鐘：決まった番目のアーツの後、最後の当たりから チク・タク・ゴーン の3拍目にスラムが落ちる
+    const chime = !!e.def.chime && rot % e.def.chime.every === e.def.chime.every - 1;
     rot++;
     const A = ARTS[entry.art];
     const windup = entry.windup ?? A.windup;
@@ -321,6 +323,11 @@ export function planChain(st, t0, commit) {
       lanes: Array.isArray(h.lanes) ? h.lanes.slice() : h.lanes === 'all' ? [0, 1, 2] : null,
       outcome: null,
     }));
+    if (chime) {
+      const T0 = Math.max(...hits.map((h) => h.T));
+      const T = T0 + 2 * st.tune.chimeBeat;
+      hits.push({ j: hits.length, kind: 'slam', spec: 'all', pow: e.def.chime.pow ?? 1.2, launch: T - travel, T, lanes: [0, 1, 2], outcome: null, chime: true });
+    }
     const last = Math.max(...hits.map((h) => h.T));
     const gap = entry.gap ?? A.gap ?? 0;
     arts.push({
@@ -328,9 +335,10 @@ export function planChain(st, t0, commit) {
       id: entry.art,
       name: A.name,
       kind: A.kind,
-      kinds: [...new Set(hits.map((h) => h.kind))],
+      kinds: [...new Set(hits.filter((h) => !h.chime).map((h) => h.kind))],
       sleep,
       sway,
+      chime,
       swayAt: sway ? release - 450 : null,
       start: cursor,
       windup,
@@ -448,6 +456,16 @@ function resolveHit(st, art, h, now) {
   if (!st.result) checkBreak(st, now);
 }
 
+// 回復（ワンドの技とカットイン）：最大 HP の割合
+function healPlayer(st, frac) {
+  const p = st.player;
+  const n = Math.min(p.maxHp - p.hp, Math.round(p.maxHp * frac));
+  if (n <= 0) return;
+  p.hp += n;
+  st.stats.healed = (st.stats.healed || 0) + n;
+  emit(st, { type: 'heal', n });
+}
+
 function damagePlayer(st, dmg) {
   const p = st.player;
   p.hp -= dmg;
@@ -504,6 +522,7 @@ function cutIn(st, idx, t) {
   const dmg = dealDamage(st, C.pow, w, false);
   st.enemy.brk += C.brk;
   emit(st, { type: 'cut', name: C.name, dmg, w, brk: C.brk });
+  if (C.heal && !st.result) healPlayer(st, C.heal);
   if (!st.result) checkBreak(st, t);
 }
 
@@ -528,7 +547,7 @@ function techKey(st, idx, t) {
   if (tr.cur) {
     const c = tr.cur;
     const N = c.node;
-    if (!c.finale && N.link != null && !c.linked && !c.failed && c.chain < WEAPONS[c.weapon].maxChain) {
+    if (!c.finale && N.link != null && !c.linked && !c.failed && c.chain < WEAPONS[c.weapon].maxChain + tn.chainAdd) {
       const center = c.s + N.link;
       if (t >= center - tn.linkHalf && t <= center + tn.linkHalf) {
         c.linked = true;
@@ -559,7 +578,7 @@ function startTech(st, t, w, nodeId, chain, sw) {
   const N = WEAPONS[w].techs[nodeId];
   const tok = ++st.seq;
   tr.cur = { weapon: w, nodeId, node: N, s: t, chain, sw, linked: false, failed: false, tok };
-  N.hitAt.forEach((h, i) => schedule(st, t + h, 'techHit', { tok, w, pow: N.pow[i], brk: i === 0 ? N.brk : 0, sw }));
+  N.hitAt.forEach((h, i) => schedule(st, t + h, 'techHit', { tok, w, pow: N.pow[i], brk: i === 0 ? N.brk : 0, sw, heal: i === 0 ? N.heal || 0 : 0 }));
   schedule(st, t + N.dur, 'techEnd', { tok });
   emit(st, { type: 'tech', w, node: nodeId, name: N.name, chain, sw });
 }
@@ -569,6 +588,7 @@ function techHit(st, t, d) {
   const dmg = dealDamage(st, d.pow, d.w, d.sw);
   st.enemy.brk += d.brk;
   emit(st, { type: 'techHit', dmg, w: d.w });
+  if (d.heal && !st.result) healPlayer(st, d.heal);
   if (!st.result) checkBreak(st, t);
 }
 
@@ -593,7 +613,7 @@ function finale(st, t) {
   p.tp = 0;
   const tok = ++st.seq;
   tr.cur = { finale: true, node: FINALE, s: t, tok, linked: false };
-  FINALE.hitAt.forEach((h, i) => schedule(st, t + h, 'techHit', { tok, w: null, pow: FINALE.pow[i], brk: FINALE.brk, sw: false }));
+  FINALE.hitAt.forEach((h, i) => schedule(st, t + h, 'techHit', { tok, w: null, pow: FINALE.pow[i] * st.tune.finaleMul, brk: FINALE.brk, sw: false }));
   schedule(st, t + FINALE.dur, 'techEnd', { tok });
   emit(st, { type: 'finale' });
 }
@@ -663,6 +683,7 @@ export function omen(st) {
     kind: a.kind,
     kinds: a.kinds || [a.kind],
     sway: a.sway || 0,
+    chime: !!a.chime,
     face: i >= read ? 'veil' : a.sleep && !(st.turn?.kind === 'enemy' && st.t >= a.start) ? 'sleep' : st.seen.has(a.id) ? 'known' : 'unknown',
     gap: a.gapFrom != null,
     now: st.turn?.kind === 'enemy' && st.t >= a.start,
