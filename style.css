@@ -274,3 +274,10 @@ legend { padding: 0 8px; font-weight: 800; color: #ffe9a8; }
 .techs.der li > span, .techs li small { word-break: keep-all; }
 #equip-detail .story.fine { margin-top: 6px; font-size: 13px; line-height: 1.45; color: #cfc4ff; }
 #equip-detail .reward { gap: 5px; } #equip-detail .reward .chip { font-size: 13px; padding: 3px 9px; }
+
+/* 設定：くわしいつまみはたたむ、記録を消すは赤 */
+details.fine { margin: 4px 0 2px; }
+details.fine summary { cursor: pointer; font-size: 13px; color: #cfc4ff; padding: 4px 0; }
+details.fine summary:hover { color: #ffe9a8; }
+#settings footer button.danger { border-color: rgba(255,122,138,0.6); color: #ffb0bc; }
+#settings footer button.danger.armed { background: rgba(255,77,94,0.28); border-color: #ff7a8a; color: #fff; }

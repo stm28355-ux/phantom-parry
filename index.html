@@ -33,26 +33,28 @@
   </section>
 
   <section id="settings" class="screen hidden">
-    <header><h2>設定と手触り</h2><p>動かすとすぐ保存。トレーニングで試して、気に入った値を「値を写す」で送ってください。</p></header>
+    <header><h2>設定と手触り</h2><p>動かすとすぐ保存。トレーニングで試せます。</p></header>
     <div class="cols">
       <div class="col">
-        <fieldset id="sec-d1"><legend>D1 判定の幅</legend>
+        <fieldset id="sec-d1"><legend>判定の幅</legend>
           <div class="seg" id="judge">
             <button data-judge="wide">ひろい ×1.4</button><button data-judge="normal">ふつう</button><button data-judge="narrow">せまい ×0.7</button>
           </div>
+          <details class="fine" id="fine-d1"><summary>くわしい判定（釣り合いは、はじめの値で合わせています）</summary></details>
         </fieldset>
-        <fieldset id="sec-d2"><legend>D2 速さ</legend>
+        <fieldset id="sec-d2"><legend>速さ</legend>
           <div class="seg" id="speed">
             <button data-speed="normal">ふつう</button><button data-speed="high">ハイスピード ×1.5</button><button data-speed="extreme">エクストリーム ×2</button>
           </div>
           <p class="note">戦いの速さ。釣り合いは「ふつう」で合わせています（速いモードはクリアできるかを考えていません）。</p>
+          <details class="fine" id="fine-d2"><summary>くわしい速さ（攻撃が届くまで・跳んでいる長さ）</summary></details>
         </fieldset>
       </div>
       <div class="col">
-        <fieldset id="sec-d3"><legend>D3 ずれ</legend>
+        <fieldset id="sec-d3"><legend>ずれ</legend>
           <p class="note">押すずれは、トレーニングで S のパリィを何回かして、下の帯の「パリィの平均」を見て E で合わせるのが確かです。ここのつまみでも変えられます。</p>
         </fieldset>
-        <fieldset id="sec-d4"><legend>D4 同時押し</legend>
+        <fieldset id="sec-d4"><legend>同時押し</legend>
           <div class="caps" id="caps"></div>
           <p id="caps-out">いくつか同時に押して、全部が光るか見てください。光らないキーは、その組み合わせを鍵盤が拾えません。</p>
         </fieldset>
@@ -64,8 +66,8 @@
     </div>
     <footer>
       <button id="try" class="primary">トレーニングで試す</button>
-      <button id="copy">値を写す</button>
       <button id="reset">元に戻す</button>
+      <button id="wipe" class="danger">記録を消す</button>
       <button id="back">もどる <small>Esc</small></button>
       <span id="copied"></span>
     </footer>

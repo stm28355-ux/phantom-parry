@@ -6,7 +6,7 @@ import { createBattle, advance, laneAt, airAt, dodgeCheck, actionsFor, liveArts,
 import { KIND, ARTS, ENEMIES } from '../data/enemies.js';
 import { REGIONS, MATERIALS, DROPS, findQuest } from '../data/regions.js';
 import { startSortie, battlePlayer, afterBattle, finishQuest, questOpen, expToNext, levelStats, hpForBattle, isElite } from '../core/game.js';
-import { loadGame, saveGame, hasSave, TEST, TEST_NAME } from './save.js';
+import { loadGame, saveGame, hasSave, wipeSave, TEST, TEST_NAME } from './save.js';
 import { WEAPON_ORDER, TIER_MAX, tierCost, tierOpen, canForge, forge, setStars, tierMul } from '../core/game.js';
 import { SKILL_TREE } from '../data/skills.js';
 import { recordBattle, pendingScenes, markScene } from '../core/game.js';
@@ -947,15 +947,15 @@ document.addEventListener('click', (e) => {
 
 // ── 設定と手触り ──
 const SLIDERS = [
-  { sec: 'sec-d1', key: 'stepEarly', label: 'ジャストステップ：届く前', min: 80, max: 400, step: 10 },
-  { sec: 'sec-d1', key: 'stepLate', label: 'よけ：届いた後の猶予', min: 0, max: 120, step: 5 },
-  { sec: 'sec-d1', key: 'parryEarly', label: 'パリィ：届く前', min: 20, max: 150, step: 5 },
-  { sec: 'sec-d1', key: 'parryLate', label: 'パリィ：届いた後', min: 20, max: 150, step: 5 },
-  { sec: 'sec-d1', key: 'linkHalf', label: 'リンク：つなぎ目の前後', min: 40, max: 200, step: 5 },
-  { sec: 'sec-d2', key: 'travel.far', label: '届くまで：ファー（遠い）', min: 600, max: 2000, step: 50 },
-  { sec: 'sec-d2', key: 'travel.mid', label: '届くまで：ミドル', min: 400, max: 1600, step: 50 },
-  { sec: 'sec-d2', key: 'travel.near', label: '届くまで：ニア（近い）', min: 300, max: 1200, step: 50 },
-  { sec: 'sec-d2', key: 'jumpMs', label: '跳んでいる長さ', min: 300, max: 900, step: 20 },
+  { sec: 'fine-d1', key: 'stepEarly', label: 'ジャストステップ：届く前', min: 80, max: 400, step: 10 },
+  { sec: 'fine-d1', key: 'stepLate', label: 'よけ：届いた後の猶予', min: 0, max: 120, step: 5 },
+  { sec: 'fine-d1', key: 'parryEarly', label: 'パリィ：届く前', min: 20, max: 150, step: 5 },
+  { sec: 'fine-d1', key: 'parryLate', label: 'パリィ：届いた後', min: 20, max: 150, step: 5 },
+  { sec: 'fine-d1', key: 'linkHalf', label: 'リンク：つなぎ目の前後', min: 40, max: 200, step: 5 },
+  { sec: 'fine-d2', key: 'travel.far', label: '届くまで：ファー（遠い）', min: 600, max: 2000, step: 50 },
+  { sec: 'fine-d2', key: 'travel.mid', label: '届くまで：ミドル', min: 400, max: 1600, step: 50 },
+  { sec: 'fine-d2', key: 'travel.near', label: '届くまで：ニア（近い）', min: 300, max: 1200, step: 50 },
+  { sec: 'fine-d2', key: 'jumpMs', label: '跳んでいる長さ', min: 300, max: 900, step: 20 },
   { sec: 'sec-d3', key: 'inputOffset', label: '押すずれ（＋で早めに数える）', min: -120, max: 120, step: 5, setting: true, before: true },
   { sec: 'sec-d3', key: 'audioOffset', label: '音のずれ（＋で早めに鳴らす）', min: -120, max: 120, step: 5, setting: true, before: true },
   { sec: 'sec-snd', key: 'volume', label: '音量', min: 0, max: 1, step: 0.05, setting: true, pct: true, before: true },
@@ -1037,15 +1037,30 @@ $('reset').addEventListener('click', () => {
   saveSettings(S);
   syncSettings();
 });
-$('copy').addEventListener('click', async () => {
-  const t = battleTune(S);
-  const text = JSON.stringify({ 判定の段: S.judge, ...t, 押すずれ: S.inputOffset, 音のずれ: S.audioOffset });
-  try {
-    await navigator.clipboard.writeText(text);
-    $('copied').textContent = '写しました（貼り付けて送れます）';
-  } catch {
-    $('copied').textContent = text;
+// 記録を消す：2回押しで確かめる（3秒たつと元に戻る）。設定（手触り・音）は残す
+let wipeArmed = -1e9;
+$('wipe').addEventListener('click', () => {
+  const now = performance.now();
+  if (now - wipeArmed > 3000) {
+    wipeArmed = now;
+    $('wipe').textContent = 'もう一度押すと消す（戻せない）';
+    $('wipe').classList.add('armed');
+    setTimeout(() => {
+      if (performance.now() - wipeArmed >= 2900) {
+        $('wipe').textContent = '記録を消す';
+        $('wipe').classList.remove('armed');
+      }
+    }, 3000);
+    return;
   }
+  wipeArmed = -1e9;
+  wipeSave();
+  G = null;
+  SORTIE = null;
+  $('wipe').textContent = '記録を消す';
+  $('wipe').classList.remove('armed');
+  settingsFrom = 'title';
+  show('title');
 });
 
 // D4 同時押し
