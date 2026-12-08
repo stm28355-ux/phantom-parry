@@ -32,7 +32,7 @@ export const WEAPONS = {
       { tier: 6, from: 'swallow', key: 2, to: 'moonfall' },
       { tier: 7, from: 'crossedge', key: 0, to: 'dawnedge' },
     ],
-    trait: { name: '明けの連ね', text: 'ブレードのリンクの幅が広い（前後 ＋30ms）', linkHalf: 30 },
+    trait: { name: '明けの連ね', text: 'ブレードのリンクの幅 前後 ＋30ms', linkHalf: 30 },
   },
   bow: {
     name: 'ボウ', range: 'far', maxChain: 3, color: '#9fd39a', tpBonus: 2,
@@ -87,7 +87,7 @@ export const WEAPONS = {
       { tier: 6, from: 'vault', key: 2, to: 'meteorlance' },
       { tier: 7, from: 'poke2', key: 1, to: 'dawnspear' },
     ],
-    trait: { name: '夜明けの穂先', text: 'ランスの派生の技（つないで出る技）の威力 ＋15%', derMul: 0.15 },
+    trait: { name: '夜明けの穂先', text: 'ランスの派生の技の威力 ＋15%', derMul: 0.15 },
   },
   axe: {
     name: 'アックス', range: 'near', maxChain: 2, color: '#ff8f6b',

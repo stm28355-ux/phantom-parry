@@ -5,7 +5,8 @@
 import { createBattle, advance, laneAt, airAt, dodgeCheck, actionsFor, liveArts, moveDir } from '../core/battle.js';
 import { KIND, ARTS, ENEMIES } from '../data/enemies.js';
 import { REGIONS, MATERIALS, DROPS, findQuest } from '../data/regions.js';
-import { startSortie, battlePlayer, afterBattle, finishQuest, questOpen, expToNext, levelStats, hpForBattle, isElite } from '../core/game.js';
+import { startSortie, battlePlayer, afterBattle, finishQuest, questOpen, expToNext, levelStats, hpForBattle, isElite, expFor } from '../core/game.js';
+import { GLOSS_TABS } from './glossary.js';
 import { loadGame, saveGame, hasSave, wipeSave, TEST, TEST_NAME } from './save.js';
 import { WEAPON_ORDER, TIER_MAX, tierCost, tierOpen, canForge, forge, setStars, tierMul } from '../core/game.js';
 import { SKILL_TREE } from '../data/skills.js';
@@ -54,10 +55,11 @@ let G = null; // 冒険の記録
 let SORTIE = null; // いまの出撃
 let HM = null; // いまの打ち
 let settingsFrom = 'title';
-const SCREENS = ['title', 'settings', 'pause', 'result', 'base', 'board', 'forge', 'hres', 'skills', 'log', 'equip', 'scene'];
+const SCREENS = ['title', 'settings', 'pause', 'result', 'base', 'board', 'forge', 'hres', 'skills', 'log', 'equip', 'gloss', 'scene'];
 function show(name) {
   if (name === 'settings' && (screen === 'title' || screen === 'base')) settingsFrom = screen;
   screen = name;
+  hidePop();
   for (const s of SCREENS) $(s).classList.toggle('hidden', s !== name);
   if (name === 'title') {
     $('play-label').textContent = TEST ? `テスト：${TEST_NAME}` : hasSave() ? 'つづきから' : 'はじめる';
@@ -76,6 +78,7 @@ function show(name) {
   if (name === 'skills') renderSkills();
   if (name === 'log') renderLog();
   if (name === 'equip') renderEquip();
+  if (name === 'gloss') renderGloss();
 }
 function focusFirst(menu) {
   const b = menu.querySelector('button');
@@ -490,7 +493,7 @@ function frame(now) {
     frameHammer(now);
     return;
   }
-  const inn = ['base', 'board', 'forge', 'skills', 'log', 'equip'].includes(screen) || (screen === 'settings' && settingsFrom === 'base');
+  const inn = ['base', 'board', 'forge', 'skills', 'log', 'equip', 'gloss'].includes(screen) || (screen === 'settings' && settingsFrom === 'base');
   if (inn) {
     // 宿の中。上の右のカウンターに3人（選んでいるメニューの人に明かり）
     const focus = screen === 'base' ? document.activeElement?.dataset?.act : screen === 'settings' ? null : screen;
@@ -638,6 +641,7 @@ function showResult() {
       const quest = findQuest(SORTIE.questId);
       B.after = pendingScenes(G, SORTIE.questId, 'after');
       const out = finishQuest(G, SORTIE);
+      if (out.regionClear != null && G.stats.laps[out.regionClear] == null) G.stats.laps[out.regionClear] = Math.round(G.stats.playMs);
       saveGame(G);
       title = '依頼クリア！';
       note = rewardHtml(out, quest);
@@ -809,22 +813,40 @@ function menuKey(e) {
   if (!root) return;
   // 結果の画面：出てすぐの押しと押しっぱなしは受けない（連打で飛ばない）
   if ((screen === 'result' || screen === 'hres') && (e.repeat || performance.now() - resultAt < 700)) return;
+  // 出どころ・ラップの小窓：K（Esc）で閉じる。ほかのキーでも閉じてから進む
+  if (popOpen()) {
+    hidePop();
+    if (['KeyK', 'Escape'].includes(e.code)) {
+      e.preventDefault();
+      return;
+    }
+  }
+  // タブ（A・D）は、一覧が空でも切り替える
+  if (['board', 'log', 'equip', 'forge', 'gloss'].includes(screen) && ['KeyA', 'ArrowLeft', 'KeyD', 'ArrowRight'].includes(e.code)) {
+    e.preventDefault();
+    const d = ['KeyA', 'ArrowLeft'].includes(e.code) ? -1 : 1;
+    if (screen === 'board') switchBoardRegion(d);
+    else if (screen === 'log') switchLogRegion(d);
+    else if (screen === 'forge') switchForgeTab(d);
+    else if (screen === 'gloss') switchGlossTab(d);
+    else switchEquipTab(d);
+    return;
+  }
   const btns = [...root.querySelectorAll('.menu button')];
-  if (!btns.length) return;
+  if (!btns.length) {
+    if (['KeyK', 'Escape'].includes(e.code) && ['forge', 'log', 'equip', 'gloss', 'board'].includes(screen)) {
+      e.preventDefault();
+      sfx.menu();
+      show('base');
+    }
+    return;
+  }
   const i = btns.indexOf(document.activeElement);
   const go = (d) => {
     e.preventDefault();
     sfx.menu();
     btns[(i + d + btns.length) % btns.length].focus();
   };
-  if (['board', 'log', 'equip'].includes(screen) && ['KeyA', 'ArrowLeft', 'KeyD', 'ArrowRight'].includes(e.code)) {
-    e.preventDefault();
-    const d = ['KeyA', 'ArrowLeft'].includes(e.code) ? -1 : 1;
-    if (screen === 'board') switchBoardRegion(d);
-    else if (screen === 'log') switchLogRegion(d);
-    else switchEquipTab(d);
-    return;
-  }
   if (['KeyW', 'ArrowUp', 'KeyA', 'ArrowLeft'].includes(e.code)) go(-1);
   else if (['KeyS', 'ArrowDown', 'KeyD', 'ArrowRight'].includes(e.code)) go(1);
   else if (['KeyJ', 'Enter', 'Space'].includes(e.code)) {
@@ -835,7 +857,7 @@ function menuKey(e) {
     if (screen === 'pause') resume();
     else if (screen === 'result' && B?.after?.length) act('home');
     else if (screen === 'result' && (!B?.sortie || B.next === 'clear' || !SORTIE)) quitBattle();
-    else if (screen === 'board' || screen === 'forge' || screen === 'skills' || screen === 'log' || screen === 'equip') {
+    else if (screen === 'board' || screen === 'forge' || screen === 'skills' || screen === 'log' || screen === 'equip' || screen === 'gloss') {
       sfx.menu();
       show('base');
     } else if (screen === 'hres') {
@@ -883,12 +905,17 @@ function act(a, btn) {
   else if (a === 'skills') show('skills');
   else if (a === 'log') show('log');
   else if (a === 'equip') show('equip');
+  else if (a === 'gloss') show('gloss');
   else if (a.startsWith('c:')) {
     const [, kind, id] = a.split(':');
+    // 作った後は、一覧の同じ所（次の物）に
+    const list = [...$('forge-menu').querySelectorAll('button')];
+    const k = list.indexOf(btn);
+    const nextKey = (list[k + 1] || list[k - 1])?.dataset.k;
     if (craft(G, kind, id)) {
       saveGame(G);
       sfx.anvil(true);
-      renderForge();
+      renderForge(nextKey);
     }
   } else if (a.startsWith('ea:') || a.startsWith('ec:')) {
     const id = a.slice(3);
@@ -1102,13 +1129,97 @@ function renderBase() {
   $('base-status').innerHTML = `
     <div class="lv"><b>Lv ${G.level}</b><div class="bar"><i style="width:${Math.round((100 * G.exp) / need)}%"></i></div><small>次まで ${need - G.exp}</small></div>
     <div class="st"><span>HP<b>${s.hp}</b></span><span>アタック<b>${s.atk}</b></span><span>ディフェンス<b>${s.def}</b></span><span>スピード<b>${s.spd}</b></span><span>アクション<b>${actionsFor(s.spd)}</b></span><span>リード<b>${s.read}</b></span></div>
-    ${G.sp ? `<p class="sp">スキルポイント ${G.sp}（スキルで使える）</p>` : ''}
+    ${G.sp ? `<p class="sp">スキルポイント ${G.sp}</p>` : ''}
     <h3>武器</h3><ul class="weapons">${weapons}</ul>
     ${G.equip.armor || G.equip.acc.length ? `<h3>防具・アクセサリー</h3><div class="reward">${[G.equip.armor && ARMOR[G.equip.armor].name, ...G.equip.acc.map((a) => ACCS[a].name)].filter(Boolean).map((n) => `<span class="chip">${n}</span>`).join('')}</div>` : ''}
-    <h3>記録</h3><div class="st rec"><span>プレイ時間<b>${fmtTime(G.stats.playMs)}</b></span><span>勝った戦い<b>${G.stats.wins}</b></span><span>ジャストステップ<b>${G.stats.just}</b></span><span>パリィ<b>${G.stats.parry}</b></span><span>ブレイク<b>${G.stats.breaks}</b></span><span>最大コンボ<b>${G.stats.maxCombo}</b></span></div>
-    <h3>素材</h3>${mats.length ? `<div class="mat-chips">${mats.map(([id, n]) => `<span class="chip">${matName(id)}<b>×${n}</b></span>`).join('')}</div>` : '<p class="dim">まだない（依頼で集める）</p>'}`;
+    <h3>記録<small>プレイを押すと、地域ごとの時間</small></h3><div class="st rec"><span class="pop-btn" data-pop="laps">プレイ<b>${fmtTimeH(G.stats.playMs)}</b></span><span>勝った戦い<b>${G.stats.wins}</b></span><span>Jステップ<b>${G.stats.just}</b></span><span>パリィ<b>${G.stats.parry}</b></span><span>ブレイク<b>${G.stats.breaks}</b></span><span>カットイン<b>${G.stats.cut}</b></span><span>フィナーレ<b>${G.stats.fin}</b></span><span>最大コンボ<b>${G.stats.maxCombo}</b></span></div>
+    <h3>素材</h3>${mats.length ? `<div class="mat-chips">${mats.map(([id, n]) => `<span class="chip" data-m="${id}">${matName(id)}<b>×${n}</b></span>`).join('')}</div>` : '<p class="dim">まだない（依頼で集める）</p>'}`;
   focusFirst($('base-menu'));
 }
+const fmtTimeH = (ms) => {
+  const m = Math.floor(ms / 60000);
+  return m >= 60 ? `${Math.floor(m / 60)}<small>時間</small>${m % 60}<small>分</small>` : `${m}<small>分</small>`;
+};
+// 小窓：押した札の下（はみ出すなら上）に出す。外を押す・キーで閉じる
+const POP = document.createElement('div');
+POP.id = 'pop';
+POP.className = 'pop hidden';
+stage.appendChild(POP);
+let popKey = null;
+const popOpen = () => !POP.classList.contains('hidden');
+function hidePop() {
+  POP.classList.add('hidden');
+  popKey = null;
+}
+function showPop(anchor, html, key) {
+  if (popOpen() && popKey === key) return hidePop();
+  POP.innerHTML = html;
+  POP.classList.remove('hidden');
+  popKey = key;
+  const sr = stage.getBoundingClientRect();
+  const sc = sr.width / W;
+  const ar = anchor.getBoundingClientRect();
+  const w = POP.offsetWidth;
+  const h = POP.offsetHeight;
+  let x = (ar.left - sr.left) / sc;
+  let y = (ar.bottom - sr.top) / sc + 6;
+  if (y + h > H - 8) y = (ar.top - sr.top) / sc - h - 6;
+  POP.style.left = `${Math.max(8, Math.min(W - w - 8, x))}px`;
+  POP.style.top = `${Math.max(8, y)}px`;
+  sfx.menu();
+}
+// 素材の出どころ：その素材が手に入る依頼（開いている物だけ名前を出す）と、メダル
+function matSourceHtml(m) {
+  let rows = '';
+  let hidden = 0;
+  for (const r of REGIONS)
+    for (const q of r.quests) {
+      const es = q.battles.filter((e) => DROPS[e]?.[m]);
+      if (!es.length) continue;
+      if (!G.regions.includes(r.id) || !questOpen(G, q.id)) {
+        hidden++;
+        continue;
+      }
+      const n = es.reduce((a, e) => a + DROPS[e][m], 0);
+      const names = [...new Set(es.map((e) => (G.met.includes(e) ? ENEMIES[e].name : '？？？')))];
+      rows += `<li><i class="edot" style="--c:${r.color}"></i><b>${q.name}</b><span>×${n}</span><small>${names.join('・')}</small></li>`;
+    }
+  for (const r of REGIONS.filter((x) => x.material === m && G.regions.includes(x.id)))
+    rows += `<li><i class="medal">◆</i><b>${r.name}のメダル</b><span>×2</span><small>依頼のメダルを初めて取る</small></li>`;
+  return `<h5>${matName(m)}<small>手に入る依頼</small></h5><ul class="src">${rows || '<li class="dim">まだ開いていない依頼で手に入る</li>'}</ul>${rows && hidden ? `<p class="dim">まだ開いていない依頼にもある</p>` : ''}`;
+}
+// ラップ：地域をクリアした時のプレイ時間と、前の地域からの時間
+function lapsHtml() {
+  const laps = G.stats.laps || {};
+  let prev = null; // 1つ前の地域のラップ（ないと差は出さない）
+  let old = false;
+  const rows = REGIONS.filter((r) => G.regions.includes(r.id))
+    .map((r) => {
+      const ms = laps[r.id];
+      const done = !!G.quests[r.quests.at(-1).id]?.cleared;
+      let v;
+      if (ms != null) {
+        v = `<span>${fmtTime(ms)}</span><small>${prev != null ? `＋${fmtTime(ms - prev)}` : ''}</small>`;
+        prev = ms;
+      } else {
+        if (done) old = true;
+        v = `<span class="dim">${done ? '記録なし' : 'まだ'}</span><small></small>`;
+        prev = null;
+      }
+      return `<li><i class="edot" style="--c:${r.color}"></i><b>${r.post ? '裏 ' : ''}${r.name}</b>${v}</li>`;
+    })
+    .join('');
+  return `<h5>ラップ<small>地域をクリアした時のプレイ時間</small></h5><ul class="laps">${rows}</ul>${old ? '<p class="dim">0.29.0 より前にクリアした地域は記録がない</p>' : ''}`;
+}
+document.addEventListener('click', (e) => {
+  if (e.target.closest('#pop')) return;
+  const m = e.target.closest('[data-m]');
+  const p = e.target.closest('[data-pop]');
+  if (m && G) showPop(m, matSourceHtml(m.dataset.m), `m:${m.dataset.m}`);
+  else if (p && G) showPop(p, lapsHtml(), 'laps');
+  else hidePop();
+});
+
 // クエストボード：地域ごとのタブ（A・D）。始めは、まだクリアしていない依頼がある一番先の地域
 let boardRegion = null;
 let lastQuest = null; // 最後に受けた依頼（q: か e:）
@@ -1169,7 +1280,7 @@ function renderDetail(id) {
   $('board-detail').innerHTML = `<h3>${q.name}</h3><p class="story">${q.text}</p>
     <h4>戦う順<small>${q.gauntlet ? '連戦：全快は最初だけ・勝つたびに3割回復' : 'HP は持ち越し・雑魚の後に3割回復・強敵の前に全快'}</small></h4><ol class="foes">${foes}</ol>
     <h4>メダル<small>初めて取ると ${matName(f.region.material)} ×2</small></h4><ul class="medal-list">${medals}</ul>
-    <h4>手に入る素材</h4><div class="reward">${Object.entries(drops).map(([m, n]) => `<span class="chip">${matName(m)} ×${n}</span>`).join('')}</div>`;
+    <h4>手に入る物<small>${rec?.cleared ? `強敵だけなら 経験 ＋${expFor(q.battles.at(-1))}` : '素材を押すと、ほかに手に入る依頼が出る'}</small></h4><div class="reward"><span class="chip gold">経験 ＋${q.battles.reduce((a, e) => a + expFor(e), 0)}</span>${Object.entries(drops).map(([m, n]) => `<span class="chip" data-m="${m}">${matName(m)} ×${n}</span>`).join('')}</div>`;
 }
 $('board-tabs').addEventListener('click', (e) => {
   const r = e.target.closest('[data-r]');
@@ -1184,44 +1295,80 @@ $('base-menu').addEventListener('pointerover', (e) => e.target.closest('button')
 
 // ── フォージと打ち ──
 const starStr = (n) => '★'.repeat(n) + '☆'.repeat(3 - n);
-const HAMMER_TYPE = { blade: '速い打ちが続く', bow: '列を大きく跳ぶ・長い印が多い', lance: '二重の縁（2回打つ）が多い', axe: '重い印、間が長い', wand: '長い印（押さえて離す）が多い' };
+const HAMMER_TYPE = { blade: '速い打ちが続く', bow: '列を大きく跳ぶ・長い印が多い', lance: '2回打つ二重の縁が多い', axe: '重い印、間が長い', wand: '押さえて離す長い印が多い' };
 function costHtml(cost) {
   return Object.entries(cost)
     .map(([m, n]) => {
       const have = G.mats[m] || 0;
-      return `<span class="chip ${have >= n ? '' : 'short'}">${matName(m)} ${have}/${n}</span>`;
+      return `<span class="chip ${have >= n ? '' : 'short'}" data-m="${m}">${matName(m)} ${have}/${n}</span>`;
     })
     .join('');
 }
-function renderForge() {
+// タブ：武器・防具・アクセサリー（A・D）。作れない物も選べて、効き目と要る素材が見える
+let forgeTab = 0;
+function switchForgeTab(d) {
+  forgeTab = (forgeTab + d + 3) % 3;
+  sfx.menu();
+  renderForge();
+}
+const GEAR_OF = (kind) => (kind === 'armor' ? ARMOR : ACCS);
+function forgeGear(kind) {
+  return Object.entries(GEAR_OF(kind)).filter(([id, it]) => G.regions.includes(it.region) && !G.owned[kind].includes(id));
+}
+function renderForge(focus) {
   if (!G) G = loadGame();
   const owned = WEAPON_ORDER.filter((w) => G.weapons[w]);
+  const ready = [
+    owned.reduce((a, w) => a + [...Array(TIER_MAX - G.weapons[w].tier)].filter((_, k) => canForge(G, w, G.weapons[w].tier + 1 + k).ok).length, 0),
+    forgeGear('armor').filter(([id]) => canCraft(G, 'armor', id).ok).length,
+    forgeGear('acc').filter(([id]) => canCraft(G, 'acc', id).ok).length,
+  ];
+  $('forge-tabs').innerHTML = [0, 1, 2]
+    .map((k) => `<i data-t="${k}" class="${k === forgeTab ? 'on' : ''}" style="--c:${EQUIP_TABS[k][1]}">${EQUIP_TABS[k][0]}${ready[k] ? `<b>●${ready[k]}</b>` : ''}</i>`)
+    .join('');
   let html = '';
-  for (const w of owned) {
-    const x = G.weapons[w];
-    html += `<button data-act="w:${w}" data-w="${w}"><b><span style="color:${WEAPONS[w].color}">${WEAPONS[w].name}</span>　段${x.tier} <span class="stars">${starStr(x.stars)}</span></b><small>打ち直す（無料）</small></button>`;
-    for (let t = x.tier + 1; t <= TIER_MAX; t++)
-      if (canForge(G, w, t).ok) html += `<button class="sub" data-act="f:${w}:${t}" data-w="${w}"><b>└ 段${t} に鍛える</b><small>素材を払って打つ</small></button>`;
-  }
-  // 作る：素材が足りる物は押せる、足りない物は要る素材だけ見せる
-  const gear = [...Object.entries(ARMOR).map(([id, it]) => ['armor', id, it]), ...Object.entries(ACCS).map(([id, it]) => ['acc', id, it])].filter(
-    ([kind, id, it]) => G.regions.includes(it.region) && !G.owned[kind].includes(id),
-  );
-  if (gear.length) html += '<h3>防具・アクセサリーを作る</h3>';
-  for (const [kind, id, it] of gear) {
-    if (canCraft(G, kind, id).ok) html += `<button data-act="c:${kind}:${id}" data-g="${kind}:${id}"><b>${it.name}</b><small>${kind === 'armor' ? '防具' : 'アクセサリー'}・作る</small></button>`;
-    else html += `<div class="locked" data-g="${kind}:${id}"><b>${it.name}</b><small>${Object.entries(it.cost).map(([m, n]) => `${matName(m)} ${G.mats[m] || 0}/${n}`).join('・')}</small></div>`;
+  if (forgeTab === 0)
+    for (const w of owned) {
+      const x = G.weapons[w];
+      html += `<button data-act="w:${w}" data-w="${w}" data-k="w:${w}"><b><span style="color:${WEAPONS[w].color}">${WEAPONS[w].name}</span>　段${x.tier} <span class="stars">${starStr(x.stars)}</span></b><small>打ち直す・無料</small></button>`;
+      for (let t = x.tier + 1; t <= TIER_MAX; t++)
+        if (canForge(G, w, t).ok) html += `<button class="sub" data-act="f:${w}:${t}" data-w="${w}" data-k="f:${w}:${t}"><b>└ 段${t} に鍛える</b><small>素材を払って打つ</small></button>`;
+    }
+  else {
+    const kind = forgeTab === 1 ? 'armor' : 'acc';
+    const gear = forgeGear(kind);
+    for (const r of REGIONS.filter((x) => gear.some(([, it]) => it.region === x.id))) {
+      html += `<h3 style="color:${r.color}">${r.name}</h3>`;
+      for (const [id, it] of gear.filter(([, it2]) => it2.region === r.id)) {
+        const lack = Object.entries(it.cost).filter(([m, n]) => (G.mats[m] || 0) < n);
+        if (!lack.length) html += `<button data-act="c:${kind}:${id}" data-g="${kind}:${id}" data-k="g:${kind}:${id}"><b>${it.name}</b><small>作る</small></button>`;
+        else html += `<button class="cant" data-g="${kind}:${id}" data-k="g:${kind}:${id}"><b>${it.name}</b><small>${lack.map(([m, n]) => `${matName(m)} ${G.mats[m] || 0}/${n}`).join('・')}</small></button>`;
+      }
+    }
+    if (!gear.length) html = `<p class="dim">開いている地域の${kind === 'armor' ? '防具' : 'アクセサリー'}は、全部作った</p>`;
   }
   $('forge-menu').innerHTML = html;
-  focusFirst($('forge-menu'));
-  renderForgeDetail(owned[0]);
+  const btn = focus && $('forge-menu').querySelector(`[data-k="${focus}"]`);
+  if (btn) btn.focus();
+  else focusFirst($('forge-menu'));
+  const cur = $('forge-menu').contains(document.activeElement) ? document.activeElement : null;
+  if (cur?.dataset.g) renderGearDetail('forge-detail', cur.dataset.g);
+  else if (cur?.dataset.w) renderForgeDetail(cur.dataset.w);
+  else $('forge-detail').innerHTML = '<p class="story">作った物は装備の画面で付ける。地域を進むと、作れる物が増える。</p>';
 }
+$('forge-tabs').addEventListener('click', (e) => {
+  const t = e.target.closest('[data-t]');
+  if (!t) return;
+  forgeTab = Number(t.dataset.t);
+  sfx.menu();
+  renderForge();
+});
 function renderGearDetail(target, key) {
   const [kind, id] = key.split(':');
   const it = (kind === 'armor' ? ARMOR : ACCS)[id];
   if (!it) return;
   $(target).innerHTML = `<h3>${it.name}<small>${kind === 'armor' ? '防具' : 'アクセサリー'}</small></h3><p class="story">${it.text}</p>
-    ${target === 'forge-detail' ? `<h4>作るのに要る素材</h4><div class="reward">${costHtml(it.cost)}</div>` : ''}`;
+    ${target === 'forge-detail' ? `<h4>作るのに要る素材<small>素材を押すと、手に入る依頼が出る</small></h4><div class="reward">${costHtml(it.cost)}</div>` : ''}`;
 }
 function renderForgeDetail(w) {
   const x = w && G.weapons[w];
@@ -1238,7 +1385,7 @@ function renderForgeDetail(w) {
   }
   $('forge-detail').innerHTML = `<h3 style="color:${WEAPONS[w].color}">${WEAPONS[w].name}<small>いまの威力 ×${tierMul(x.tier, x.stars).toFixed(2)}</small></h3>
     <p class="story">打ちの型：${HAMMER_TYPE[w]}。出来栄え ★2 で威力＋3%、★3 で＋6%。打ち直しは無料で、一番良い ★ を残す</p>
-    <h4>段</h4><ul class="tiers">${rows}</ul>`;
+    <h4>段<small>素材を押すと、手に入る依頼が出る</small></h4><ul class="tiers">${rows}</ul>`;
 }
 $('forge-menu').addEventListener('focusin', (e) => {
   const b = e.target.closest('button');
@@ -1368,14 +1515,14 @@ function renderSkillDetail(id) {
   const k = G.skills[d.id] || 0;
   const rows = d.nodes.map((n, i) => `<li class="${i < k ? 'on' : i === k ? 'next' : ''}" style="--c:${d.color}"><i></i><b>${n.cost}P</b><span>${n.text}</span></li>`).join('');
   $('skills-detail').innerHTML = `<h3 style="color:${d.color}">${d.name}<small>${d.about}</small></h3>
-    <p class="story">上から順に取る。J で次の1つを取る（ポイントが足りないと取れない）</p><ul class="nodes">${rows}</ul>`;
+    <p class="story">上から順に取る。J で次の1つを取る。ポイントが足りないと取れない</p><ul class="nodes">${rows}</ul>`;
 }
 $('skills-menu').addEventListener('focusin', (e) => renderSkillDetail(e.target.closest('button')?.dataset.d));
 $('skills-menu').addEventListener('pointerover', (e) => e.target.closest('button')?.focus());
 
 // ── ナイトメアログ（敵とアーツの図鑑）と練習 ──
 const RANK_TEXT = { minion: '雑魚', elite: '強敵', boss: 'ボス' };
-const DIST_TEXT = { far: 'ファー（遠い）', mid: 'ミドル', near: 'ニア（近い）' };
+const DIST_TEXT = { far: 'ファー', mid: 'ミドル', near: 'ニア' };
 function artsOf(eid) {
   const names = [];
   for (const P of ENEMIES[eid].phases) for (const r of P.rotation) {
@@ -1457,7 +1604,8 @@ function renderLogDetail(eid) {
     })
     .join('');
   $('log-detail').innerHTML = `<h3><i class="edot" style="--c:${e.color}"></i>${e.name}<small>${REGIONS.find((r) => r.id === e.region)?.name || ''}の${RANK_TEXT[e.rank]}</small></h3>
-    <div class="st"><span>HP<b>${e.hp}</b></span><span>距離<b class="small">${DIST_TEXT[e.distance]}</b></span><span>ブレイク<b>${e.brkMax}</b></span></div>
+    <div class="st"><span>HP<b>${e.hp}</b></span><span>距離<b class="small">${DIST_TEXT[e.distance]}</b></span><span>ブレイク<b>${e.brkMax}</b></span><span>経験<b>${expFor(eid)}</b></span></div>
+    ${DROPS[eid] ? `<div class="reward drops">${Object.entries(DROPS[eid]).map(([m, n]) => `<span class="chip" data-m="${m}">${matName(m)} ×${n}</span>`).join('')}</div>` : ''}
     <h4>アーツ<small>J で練習（倒れない・HP は戻る）</small></h4><ul class="arts">${rows}</ul>`;
 }
 $('log-tabs').addEventListener('click', (e) => {
@@ -1481,7 +1629,7 @@ function startPractice(eid, art) {
 }
 
 // ── 装備（武器2つ） ──
-const RANGE_TEXT = { near: 'ニア（近い敵に強い）', mid: 'ミドル', far: 'ファー（遠い敵に強い）' };
+const RANGE_TEXT = { near: 'ニア', mid: 'ミドル', far: 'ファー' };
 const WEAPON_TEXT = { blade: '速い。リンクが多い', bow: 'TP がたまりやすい', lance: '派生が多い', axe: '重い。ブレイクが大きい', wand: 'カットインが強い。回復の技' };
 let equipTab = 0; // 0 武器・1 防具・2 アクセサリー
 const EQUIP_TABS = [['武器', '#ffd166'], ['防具', '#7fb3ff'], ['アクセサリー', '#ff9fc8']];
@@ -1514,14 +1662,14 @@ function renderEquip(focus) {
     }
   });
   if (equipTab === 1 && G.owned.armor.length) {
-    html += '<h3>防具（1つ）</h3>';
+    html += '<h3>防具<small>1つ</small></h3>';
     for (const id of G.owned.armor) {
       const on = G.equip.armor === id;
       html += `<button data-act="ea:${id}" data-k="ea:${id}" data-g="armor:${id}" class="${on ? 'on' : ''}"><b>${on ? '● ' : ''}${ARMOR[id].name}</b><small>${on ? 'もう一度で外す' : '付ける'}</small></button>`;
     }
   }
   if (equipTab === 2 && G.owned.acc.length) {
-    html += `<h3>アクセサリー（2つまで・いま ${G.equip.acc.length}）</h3>`;
+    html += `<h3>アクセサリー<small>2つまで・いま ${G.equip.acc.length}</small></h3>`;
     for (const id of G.owned.acc) {
       const on = G.equip.acc.includes(id);
       html += `<button data-act="ec:${id}" data-k="ec:${id}" data-g="acc:${id}" class="${on ? 'on' : ''}"><b>${on ? '● ' : ''}${ACCS[id].name}</b><small>${on ? 'もう一度で外す' : G.equip.acc.length >= 2 ? `${ACCS[G.equip.acc[0]].name} と替える` : '付ける'}</small></button>`;
@@ -1535,8 +1683,12 @@ function renderEquip(focus) {
   if (cur?.dataset.g) renderGearDetail('equip-detail', cur.dataset.g);
   else renderEquipDetail(cur?.dataset.w || G.equip.weapons[0]);
 }
+// 数字の書き方：倍率は小数1けた。TP は増える物を＋、払う物を−
+function numText({ pow, brk, heal, tpUp, tpCost }) {
+  return [`×${pow.toFixed(1)}`, brk ? `ブレイク${brk}` : '', heal ? `回復${Math.round(heal * 100)}%` : '', tpUp ? `TP＋${tpUp}` : '', tpCost != null ? `TP−${tpCost}` : ''].filter(Boolean).join(' ');
+}
 function techNum(X) {
-  return `×${X.pow.reduce((a, b) => a + b, 0).toFixed(1)}${X.brk ? ` ブレイク${X.brk}` : ''}${X.heal ? ` 回復${Math.round(X.heal * 100)}%` : ''}${X.tp ? ` TP+${X.tp}` : ''}`;
+  return numText({ pow: X.pow.reduce((a, b) => a + b, 0), brk: X.brk, heal: X.heal, tpUp: X.tp });
 }
 // 一番強い道を「J→J→K→L（名前→名前…）」で
 function routeText(w, tier) {
@@ -1548,7 +1700,7 @@ function routeText(w, tier) {
     id = branchOf(w, id, tier)[k] || W.base[k];
     names.push(W.techs[id].name);
   }
-  return `<b>${keys.map((k) => 'JKL'[k]).join('→')}</b>（${names.join('→')}）`;
+  return `<b>${keys.map((k) => 'JKL'[k]).join('→')}</b>　${names.join('→')}`;
 }
 // 段で開く物（鍛冶の段の表と、打ちの結果）
 function tierGain(w, t) {
@@ -1563,29 +1715,36 @@ function renderEquipDetail(w) {
   const W = WEAPONS[w];
   if (!W) return;
   const x = G.weapons[w];
-  const techs = W.base
-    .map((id, k) => {
-      const T = W.techs[id];
-      return `<li><b>${'JKL'[k]}</b><span>${T.name}${T.link == null ? '（締め）' : ''} <i class="num">${techNum(T)}</i></span><small>${T.link == null ? '' : 'つないで次の技へ'}</small></li>`;
+  const p = playerFor(G);
+  const end = (T) => (T.link == null ? '<small class="end">締め</small>' : '<small>つなげる</small>');
+  const row = (key, T, right = end(T), cls = '') => `<li class="${cls}"><b>${key}</b><span>${T.name} <i class="num">${techNum(T)}</i></span>${right}</li>`;
+  const techs = W.base.map((id, k) => row('JKL'[k], W.techs[id])).join('');
+  // 派生：つなぐ時のキーで別の技になる（段で増える）。技ごとに1段
+  const der = Object.keys(W.techs)
+    .flatMap((id) => Object.entries(branchOf(w, id, x.tier)).map(([kk, n]) => [id, Number(kk), n]))
+    .map(([from, k, n]) => `<li><span class="from">${W.techs[from].name} から <b class="key">${'JKL'[k]}</b></span><span>${W.techs[n].name} <i class="num">${techNum(W.techs[n])}</i></span>${end(W.techs[n])}</li>`)
+    .join('');
+  const later = (W.grow || [])
+    .filter((g) => g.tier > x.tier)
+    .map((g) => `<li class="dim"><span class="from">${W.techs[g.from].name} から <b class="key">${'JKL'[g.key]}</b></span><span>${W.techs[g.to].name} <i class="num">${techNum(W.techs[g.to])}</i></span><small>段${g.tier} で開く</small></li>`)
+    .join('');
+  const tr7 = W.trait;
+  const on7 = x.tier >= TRAIT_TIER;
+  // カットイン：払う TP は、アクセサリー・スキル・段7 の特性を入れた数
+  const cuts = W.cut
+    .map((c, k) => {
+      const tp = Math.max(0, Math.round(c.tp * (1 + (p.tuneAdd.cutTpMul || 0))) - (on7 ? tr7?.cutTp || 0 : 0));
+      return `<li><b>${'JKL'[k]}</b><span>${c.name} <i class="num">${numText({ pow: c.pow, brk: c.brk, heal: c.heal, tpCost: tp })}</i></span><small></small></li>`;
     })
     .join('');
-  // 派生：つなぐ時のキーで別の技になる（段で増える）
-  const der = Object.keys(W.techs)
-    .map((id) => [id, branchOf(w, id, x.tier)])
-    .filter(([, br]) => Object.keys(br).length)
-    .map(([id, br]) => `<li><span>${W.techs[id].name} から</span><small>${Object.entries(br).map(([kk, n]) => `<b class="key">${'JKL'[kk]}</b> ${W.techs[n].name}${W.techs[n].link == null ? '（締め）' : ''} <i class="num">${techNum(W.techs[n])}</i>`).join('　')}</small></li>`)
-    .join('');
-  const later = (W.grow || []).filter((g) => g.tier > x.tier).map((g) => `<li class="dim"><span>段${g.tier}</span><small>${W.techs[g.from].name} から <b class="key">${'JKL'[g.key]}</b> ${W.techs[g.to].name} <i class="num">${techNum(W.techs[g.to])}</i></small></li>`).join('');
-  const tr7 = W.trait;
-  const route = routeText(w, x.tier);
+  const fin = `<li><b class="wide">Space</b><span>${FINALE.name} <i class="num">${numText({ pow: FINALE.pow[0], brk: FINALE.brk, tpCost: 100 })}</i></span><small>どの武器も</small></li>`;
   $('equip-detail').innerHTML = `<h3 style="color:${W.color}">${W.name}<small>段${x.tier} ${starStr(x.stars)}　威力 ×${tierMul(x.tier, x.stars).toFixed(2)}</small></h3>
-    <p class="story">${WEAPON_TEXT[w]}。得意の距離 ${RANGE_TEXT[W.range]}、コンボ ${W.maxChain}段</p>
+    <p class="story">${WEAPON_TEXT[w]}。得意の距離 ${RANGE_TEXT[W.range]}・つなげる技 ${W.maxChain + (p.tuneAdd.chainAdd || 0)}つ</p>
     <h4>技<small>武器2 なら U・I・O</small></h4><ul class="techs">${techs}</ul>
     <h4>派生<small>つなぐ時に押すキーで変わる</small></h4><ul class="techs der">${der}${later}</ul>
-    <p class="story">おすすめの道：${route}</p>
-    ${tr7 ? `<p class="story ${x.tier >= TRAIT_TIER ? '' : 'dim'}">特性「${tr7.name}」${x.tier >= TRAIT_TIER ? '' : '（段7 で付く）'}：${tr7.text}</p>` : ''}
-    <h4>カットイン<small>敵の番のギャップで。ブレイクが大きい（ブレイクで敵の番が止まる）</small></h4><div class="reward">${W.cut.map((c) => `<span class="chip">${c.name} TP${Math.round(c.tp * (1 + (playerFor(G).tuneAdd.cutTpMul || 0)))}・×${c.pow}・ブレイク${c.brk}${c.heal ? `・回復${Math.round(c.heal * 100)}%` : ''}</span>`).join('')}</div>
-    <p class="story fine">技とカットインの倍率はアタックに掛かる（ほかに段・★・コンボ・距離）。フィナーレ（Space、TP 100）はどの武器も ×${FINALE.pow[0]}・ブレイク${FINALE.brk}で、武器1 の段と★で上がり、距離では下がらない（パリィのカウンターも同じ）</p>`;
+    <p class="story">おすすめの道：${routeText(w, x.tier)}</p>
+    ${tr7 ? `<p class="story ${on7 ? '' : 'dim'}">特性「${tr7.name}」：${tr7.text}${on7 ? '' : '　<small>段7 で付く</small>'}</p>` : ''}
+    <h4>カットイン・フィナーレ<small>カットインは敵の番のギャップで</small></h4><ul class="techs">${cuts}${fin}</ul>`;
 }
 $('equip-tabs').addEventListener('click', (e) => {
   const t = e.target.closest('[data-t]');
@@ -1600,5 +1759,46 @@ $('equip-menu').addEventListener('focusin', (e) => {
   else renderEquipDetail(b?.dataset.w);
 });
 $('equip-menu').addEventListener('pointerover', (e) => e.target.closest('button')?.focus());
+
+// ── 用語集（A・D で種類、W・S で言葉） ──
+let glossTab = 0;
+let glossFocus = null;
+const glossTerms = (k) => GLOSS_TABS[k].terms.filter((t) => t.need == null || (t.need === 'dawn' ? G.dawn : G.regions.includes(t.need)));
+function switchGlossTab(d) {
+  glossTab = (glossTab + d + GLOSS_TABS.length) % GLOSS_TABS.length;
+  glossFocus = null;
+  sfx.menu();
+  renderGloss();
+}
+function renderGloss() {
+  if (!G) G = loadGame();
+  $('gloss-tabs').innerHTML = GLOSS_TABS.map((t, k) => `<i data-t="${k}" class="${k === glossTab ? 'on' : ''}" style="--c:${t.color}">${t.name}</i>`).join('');
+  // 2列。W・S の順に合わせて、左の列を上から下、次に右の列
+  const terms = glossTerms(glossTab);
+  $('gloss-menu').style.gridTemplateRows = `repeat(${Math.ceil(terms.length / 2)}, auto)`;
+  $('gloss-menu').innerHTML = terms.map((t) => `<button data-gl="${t.id}"><b>${t.name}</b></button>`).join('');
+  const b = glossFocus && $('gloss-menu').querySelector(`[data-gl="${glossFocus}"]`);
+  (b || $('gloss-menu').querySelector('button'))?.focus();
+  renderGlossDetail(document.activeElement?.dataset?.gl);
+}
+function renderGlossDetail(id) {
+  const tab = GLOSS_TABS[glossTab];
+  const t = tab.terms.find((x) => x.id === id);
+  if (!t) return;
+  glossFocus = id;
+  const kinds = t.kinds ? `<ul class="arts">${Object.values(KUI).map((k) => `<li><i class="kdot" style="background:${k.color}"></i><b>${k.label}</b><span>${HOW_TEXT[k.how]}</span></li>`).join('')}</ul>` : '';
+  const rows = t.rows ? `<ul class="gl-rows">${t.rows.map(([a, b2]) => `<li><b>${a}</b><span>${b2}</span></li>`).join('')}</ul>` : '';
+  $('gloss-detail').innerHTML = `<h3 style="color:${tab.color}">${t.name}<small>${tab.name}</small></h3>${(t.body || []).map((x) => `<p class="story">${x}</p>`).join('')}${kinds}${rows}`;
+}
+$('gloss-tabs').addEventListener('click', (e) => {
+  const t = e.target.closest('[data-t]');
+  if (!t) return;
+  glossTab = Number(t.dataset.t);
+  glossFocus = null;
+  sfx.menu();
+  renderGloss();
+});
+$('gloss-menu').addEventListener('focusin', (e) => renderGlossDetail(e.target.closest('button')?.dataset.gl));
+$('gloss-menu').addEventListener('pointerover', (e) => e.target.closest('button')?.focus());
 
 show('title');

@@ -328,7 +328,7 @@ const SPOTS = [
   ['grant', 892],
   ['mimi', 1074],
 ];
-export const FOCUS_WHO = { board: 'bell', forge: 'grant', equip: 'grant', skills: 'mimi', log: 'mimi', dummy: 'mimi' };
+export const FOCUS_WHO = { board: 'bell', forge: 'grant', equip: 'grant', skills: 'mimi', log: 'mimi', gloss: 'mimi', dummy: 'mimi' };
 export function drawBaseBg(g, t, focus, names, solo = false) {
   drawInn(g, t, { window: false });
   // 題の後ろは暗く（文字が読めるように）

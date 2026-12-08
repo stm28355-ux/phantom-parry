@@ -150,9 +150,9 @@ test('防具とアクセサリー：素材で作り、付けると戦いの自�
 test('記録：増えると嬉しい数だけを足していく', async () => {
   const { recordBattle } = await import('../src/core/game.js');
   const g = newGame();
-  recordBattle(g, { result: 'win', stats: { just: 5, parry: 2, breaks: 1, maxCombo: 14, hit: 3 } });
+  recordBattle(g, { result: 'win', stats: { just: 5, parry: 2, breaks: 1, cut: 3, fin: 1, maxCombo: 14, hit: 3 } });
   recordBattle(g, { result: 'lose', stats: { just: 1, parry: 0, breaks: 0, maxCombo: 6, hit: 9 } });
-  assert.deepEqual(g.stats, { playMs: 0, just: 6, parry: 2, breaks: 1, maxCombo: 14, wins: 1 });
+  assert.deepEqual(g.stats, { playMs: 0, just: 6, parry: 2, breaks: 1, cut: 3, fin: 1, maxCombo: 14, wins: 1, laps: {} });
   assert.equal(migrate({ level: 2 }).stats.wins, 0, '古い記録にも記録の欄ができる');
 });
 
@@ -202,4 +202,28 @@ test('裏の連戦：全快は最初だけ、勝つたびに3割回復', () => {
   assert.equal(hpForBattle(s), s.maxHp);
   afterBattle(s, { result: 'win', hpLeft: 50, stats: {}, ms: 1000 });
   assert.equal(hpForBattle(s), 50 + Math.round(s.maxHp * 0.3));
+});
+
+test('ラップ：地域のボスを初めて倒した時だけ regionClear が出る。ほかの依頼と2回目は出ない', () => {
+  const g = newGame();
+  const run = (qid) => {
+    const s = startSortie(g, qid);
+    for (let i = 0; i < s.battles.length; i++) afterBattle(s, { result: 'win', hpLeft: 100, stats: {}, ms: 1000 });
+    return finishQuest(g, s);
+  };
+  assert.equal(run('r1q1').regionClear, undefined);
+  assert.equal(run('r1q5').regionClear, 1);
+  assert.equal(run('r1q5').regionClear, undefined);
+  assert.deepEqual(migrate({ stats: { playMs: 5, laps: { 1: 3 } } }).stats.laps, { 1: 3 }, '古い記録のラップは残る');
+});
+
+test('フィナーレとカットインの回数を戦いの記録で数え、冒険の記録に足す', async () => {
+  const { recordBattle } = await import('../src/core/game.js');
+  assert.equal(createBattle({ enemy: 'dozelamb', seed: 1 }).stats.fin, 0);
+  const r = runBattle({ enemy: 'hummingwitch', profile: 'pro', seed: 3 });
+  assert.ok(r.stats.fin > 0 && r.stats.cut > 0);
+  const g = newGame();
+  recordBattle(g, { result: r.result, stats: r.stats });
+  assert.equal(g.stats.fin, r.stats.fin);
+  assert.equal(g.stats.cut, r.stats.cut);
 });

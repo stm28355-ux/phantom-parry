@@ -32,7 +32,7 @@ export function newGame() {
     met: [], // 戦った敵（ナイトメアログに出す）
     scenes: [], // 見た場面（物語）
     dawn: false, // ラスボスを倒した（ドーンシャード・段7・裏が開く）
-    stats: { playMs: 0, just: 0, parry: 0, breaks: 0, maxCombo: 0, wins: 0 },
+    stats: { playMs: 0, just: 0, parry: 0, breaks: 0, cut: 0, fin: 0, maxCombo: 0, wins: 0, laps: {} }, // laps：地域をクリアした時のプレイ時間
   };
 }
 
@@ -43,6 +43,8 @@ export function recordBattle(g, st) {
   r.just += s.just || 0;
   r.parry += s.parry || 0;
   r.breaks += s.breaks || 0;
+  r.cut += s.cut || 0;
+  r.fin += s.fin || 0;
   r.maxCombo = Math.max(r.maxCombo, s.maxCombo || 0);
   if (st.result === 'win') r.wins++;
 }
@@ -62,7 +64,7 @@ export function migrate(raw) {
     quests: { ...(raw.quests || {}) },
     seen: Array.isArray(raw.seen) ? raw.seen : [],
     regions: Array.isArray(raw.regions) && raw.regions.length ? raw.regions : [1],
-    stats: { ...g.stats, ...(raw.stats || {}) },
+    stats: { ...g.stats, ...(raw.stats || {}), laps: { ...(raw.stats?.laps || {}) } },
     met: Array.isArray(raw.met) ? raw.met : metFromQuests(raw.quests || {}),
     scenes: Array.isArray(raw.scenes) ? raw.scenes : scenesFromQuests(raw.quests || {}),
     test: raw.test || null,
@@ -300,6 +302,7 @@ export function finishQuest(g, s) {
       add(region.material, 2);
     }
   });
+  if (!rec.cleared && quest.id === region.quests[region.quests.length - 1].id) out.regionClear = region.id; // 地域を初めてクリア（ラップを残す）
   rec.cleared++;
   g.quests[quest.id] = rec;
   out.levelUps = addExp(g, out.exp);

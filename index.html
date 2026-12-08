@@ -82,6 +82,7 @@
         <button data-act="equip"><b>装備</b><small>武器2つ・防具・アクセサリー2つ</small></button>
         <button data-act="skills"><b>スキル</b><small>4方向の育ち・振り直しは無料</small></button>
         <button data-act="log"><b>ナイトメアログ</b><small>会った悪夢とアーツ・選んで練習</small></button>
+        <button data-act="gloss"><b>用語集</b><small>言葉の意味と数字のしくみ</small></button>
         <button data-act="dummy"><b>トレーニング</b><small>全部の攻撃を試す・ずれ合わせ</small></button>
         <button data-act="settings"><b>設定と手触り</b><small>判定の幅・速さ・ずれ</small></button>
         <button data-act="title"><b>タイトルへ</b><small>記録は残る</small></button>
@@ -103,10 +104,10 @@
   <section id="forge" class="screen hidden">
     <header class="place"><h2>フォージ</h2><p>素材を払って武器の段を上げる（打ちの出来で ★）。防具とアクセサリーを作る</p></header>
     <div class="base-body">
-      <div class="menu" id="forge-menu"></div>
+      <div class="board-left"><div class="region-tabs" id="forge-tabs"></div><div class="menu" id="forge-menu"></div></div>
       <div class="card" id="forge-detail"></div>
     </div>
-    <p class="hint"><kbd>W</kbd><kbd>S</kbd> 選ぶ　<kbd>J</kbd> 打つ　<kbd>K</kbd> もどる</p>
+    <p class="hint"><kbd>A</kbd><kbd>D</kbd> 種類　<kbd>W</kbd><kbd>S</kbd> 選ぶ　<kbd>J</kbd> 打つ・作る　<kbd>K</kbd> もどる</p>
   </section>
 
   <section id="skills" class="screen hidden">
@@ -125,6 +126,15 @@
       <div class="card" id="log-detail"></div>
     </div>
     <p class="hint"><kbd>A</kbd><kbd>D</kbd> 地域　<kbd>W</kbd><kbd>S</kbd> 選ぶ　<kbd>J</kbd> 練習　<kbd>K</kbd> もどる</p>
+  </section>
+
+  <section id="gloss" class="screen hidden">
+    <header class="place"><h2>用語集</h2><p>戦いと育ちの言葉。数字は判定の幅が「ふつう」のとき</p></header>
+    <div class="base-body">
+      <div class="board-left"><div class="region-tabs" id="gloss-tabs"></div><div class="menu" id="gloss-menu"></div></div>
+      <div class="card" id="gloss-detail"></div>
+    </div>
+    <p class="hint"><kbd>A</kbd><kbd>D</kbd> 種類　<kbd>W</kbd><kbd>S</kbd> 選ぶ　<kbd>K</kbd> もどる</p>
   </section>
 
   <section id="equip" class="screen hidden">

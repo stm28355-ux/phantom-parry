@@ -30,7 +30,7 @@ export function createBattle(opts = {}) {
     training: opts.training ?? !!def.training,
     result: null,
     turn: null,
-    stats: { just: 0, step: 0, parry: 0, guard: 0, hit: 0, cut: 0, link: 0, linkMiss: 0, dmgTaken: 0, dmgDealt: 0, turns: 0, maxCombo: 0, breaks: 0 },
+    stats: { just: 0, step: 0, parry: 0, guard: 0, hit: 0, cut: 0, fin: 0, link: 0, linkMiss: 0, dmgTaken: 0, dmgDealt: 0, turns: 0, maxCombo: 0, breaks: 0 },
     player: {
       maxHp: pl.hp ?? 120,
       hp: Math.min(pl.hpNow ?? pl.hp ?? 120, pl.hp ?? 120),
@@ -720,6 +720,7 @@ function finale(st, t) {
   if (tr?.kind !== 'player' || tr.cur || tr.finale || p.tp < 100 || t < tr.busyUntil) return;
   tr.finale = true;
   p.tp = 0;
+  st.stats.fin++;
   const tok = ++st.seq;
   tr.cur = { finale: true, node: FINALE, s: t, tok, linked: false };
   FINALE.hitAt.forEach((h, i) => schedule(st, t + h, 'techHit', { tok, w: null, pow: FINALE.pow[i] * st.tune.finaleMul, brk: FINALE.brk, sw: false }));
