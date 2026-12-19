@@ -57,16 +57,20 @@ let SORTIE = null; // いまの出撃
 let HM = null; // いまの打ち
 let settingsFrom = 'title';
 const SCREENS = ['title', 'settings', 'pause', 'result', 'base', 'board', 'forge', 'hres', 'skills', 'log', 'equip', 'gloss', 'scene'];
-// 操作の記録（playlog.js）：画面の名前を body に入れ、戦いと打ちの間は「集中」で囲む（その間のキーは1つずつ残さない）
+// 操作の記録（playlog.js）：画面の名前を body に入れ、戦いと打ちの間は「集中」で囲む（その間のキーは1つずつ残さない）。
+// 戦いは、依頼の戦い（戦い）・ナイトメアログの練習（練習）・トレーニングを分けて残す
 let playlogBusy = null;
+const BATTLE_KINDS = ['戦い', '練習', 'トレーニング'];
+const battleKind = () => (B?.sortie ? '戦い' : B?.enemyId === 'dummy' ? 'トレーニング' : '練習');
 function playlogFocus(name) {
   if (name === 'battle') {
-    if (playlogBusy !== '戦い') { playlogBusy = '戦い'; focusStart('戦い', B?.enemyId ?? ''); }
+    const kind = battleKind();
+    if (playlogBusy !== kind) { playlogBusy = kind; focusStart(kind, B?.enemyId ?? ''); }
     return;
   }
   if (name === 'hammer') { playlogBusy = '打ち'; focusStart('打ち', HM?.w ?? ''); return; }
-  if (playlogBusy === '戦い' && name === 'pause') return;
-  if (playlogBusy === '戦い') focusEnd('戦い', name === 'result' ? (B?.st?.result === 'win' ? '勝ち' : '負け') : 'やめた', B?.enemyId ?? '');
+  if (BATTLE_KINDS.includes(playlogBusy) && name === 'pause') return;
+  if (BATTLE_KINDS.includes(playlogBusy)) focusEnd(playlogBusy, name === 'result' ? (B?.st?.result === 'win' ? '勝ち' : '負け') : 'やめた', B?.enemyId ?? '');
   if (playlogBusy === '打ち') focusEnd('打ち', name === 'hres' ? '済み' : 'やめた');
   playlogBusy = null;
 }
@@ -201,7 +205,7 @@ function startBattle(enemyId, from = 'title', extra = {}) {
     cued: new WeakSet(), gapCued: new WeakSet(), chimeCued: new WeakSet(), pred: new Map(), skip: false, seenN: st.seen.size,
     usedTech: false, endAt: 0, lastFrame: performance.now(),
   };
-  if (playlogBusy === '戦い') { focusEnd('戦い', 'やり直し', enemyId); playlogBusy = null; }
+  if (BATTLE_KINDS.includes(playlogBusy)) { focusEnd(playlogBusy, 'やり直し', enemyId); playlogBusy = null; }
   show('battle');
 }
 
@@ -829,7 +833,9 @@ function menuKey(e) {
   const root = $(screen);
   if (!root) return;
   // 結果の画面：出てすぐの押しと押しっぱなしは受けない（連打で飛ばない）
-  if ((screen === 'result' || screen === 'hres') && (e.repeat || performance.now() - resultAt < 700)) return;
+  // 結果が出た直後のキーは受け付けない（戦いのキーが残って結果を飛ばさないため）。0.7 秒だと人の J（中ほど 0.48 秒）が消えて
+  // 二度押しになっていた（1.1.0 の操作の記録、15回中11回）ので 0.35 秒にした
+  if ((screen === 'result' || screen === 'hres') && (e.repeat || performance.now() - resultAt < 350)) return;
   // 出どころ・ラップの小窓：K（Esc）で閉じる。ほかのキーでも閉じてから進む
   if (popOpen()) {
     hidePop();

@@ -41,14 +41,21 @@ function nameOf(el) {
   return `${el.tagName.toLowerCase()}:${(el.textContent || el.value || '').trim().slice(0, 10)}`;
 }
 
+const SEL = '[data-act], button, a, input, select, textarea, label, summary, [role=button]';
 export function startPlaylog() {
   document.addEventListener('pointerdown', (e) => {
-    const el = e.target.closest('[data-act], button, a, input, select, textarea, label, summary, [role=button]');
+    const el = e.target.closest(SEL);
     if (!el) { note('押す', `空き:${e.target.tagName.toLowerCase()}`); return; }
     const off = el.disabled || el.getAttribute('aria-disabled') === 'true';
     note('押す', `${nameOf(el)}${off ? ':押せない' : ''}`);
   }, true);
-  document.addEventListener('keydown', (e) => { if (!e.repeat && !focus) note('キー', e.key); }, true);
+  // キーは、その時に選んでいたボタンも残す（キーで遊ぶ人が、何を決めたかが分かるように。例「j→board」）
+  document.addEventListener('keydown', (e) => {
+    if (e.repeat || focus) return;
+    const a = document.activeElement;
+    const el = a && a !== document.body ? a.closest(SEL) : null;
+    note('キー', el ? `${e.key}→${nameOf(el)}` : e.key);
+  }, true);
   document.addEventListener('visibilitychange', () => { note(document.hidden ? '裏へ' : '表へ'); if (document.hidden) keep(); });
   // 画面と窓の移り（同じ値の書き直しは数えない）
   let lastScreen = document.body.dataset.screen;
