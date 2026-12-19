@@ -24,6 +24,7 @@ import { loadSettings, saveSettings, battleTune, DEFAULTS, SPEEDS } from './sett
 import { initAudio, setVolume, sfx, audioNow, suspendAudio, resumeAudio } from './sound.js';
 import { drawBattle, drawBackground, drawVignette, newView, laneX, OUT_UI, W, H, font, KUI, HOW_TEXT } from './draw.js';
 import { VERSION } from '../version.js';
+import { startPlaylog, exportPlaylog, focusStart, focusEnd } from './playlog.js';
 import { pushFx, drawFx } from './fx.js';
 import { drawEnemyArt } from './enemy-art.js';
 
@@ -56,9 +57,24 @@ let SORTIE = null; // いまの出撃
 let HM = null; // いまの打ち
 let settingsFrom = 'title';
 const SCREENS = ['title', 'settings', 'pause', 'result', 'base', 'board', 'forge', 'hres', 'skills', 'log', 'equip', 'gloss', 'scene'];
+// 操作の記録（playlog.js）：画面の名前を body に入れ、戦いと打ちの間は「集中」で囲む（その間のキーは1つずつ残さない）
+let playlogBusy = null;
+function playlogFocus(name) {
+  if (name === 'battle') {
+    if (playlogBusy !== '戦い') { playlogBusy = '戦い'; focusStart('戦い', B?.enemyId ?? ''); }
+    return;
+  }
+  if (name === 'hammer') { playlogBusy = '打ち'; focusStart('打ち', HM?.w ?? ''); return; }
+  if (playlogBusy === '戦い' && name === 'pause') return;
+  if (playlogBusy === '戦い') focusEnd('戦い', name === 'result' ? (B?.st?.result === 'win' ? '勝ち' : '負け') : 'やめた', B?.enemyId ?? '');
+  if (playlogBusy === '打ち') focusEnd('打ち', name === 'hres' ? '済み' : 'やめた');
+  playlogBusy = null;
+}
 function show(name) {
   if (name === 'settings' && (screen === 'title' || screen === 'base')) settingsFrom = screen;
   screen = name;
+  document.body.dataset.screen = name;
+  playlogFocus(name);
   hidePop();
   for (const s of SCREENS) $(s).classList.toggle('hidden', s !== name);
   if (name === 'title') {
@@ -185,6 +201,7 @@ function startBattle(enemyId, from = 'title', extra = {}) {
     cued: new WeakSet(), gapCued: new WeakSet(), chimeCued: new WeakSet(), pred: new Map(), skip: false, seenN: st.seen.size,
     usedTech: false, endAt: 0, lastFrame: performance.now(),
   };
+  if (playlogBusy === '戦い') { focusEnd('戦い', 'やり直し', enemyId); playlogBusy = null; }
   show('battle');
 }
 
@@ -1059,6 +1076,10 @@ $('shake').addEventListener('change', () => {
 });
 $('try').addEventListener('click', () => startBattle('dummy', 'settings'));
 $('back').addEventListener('click', () => show(settingsFrom));
+$('playlog-out').addEventListener('click', () => {
+  exportPlaylog();
+  $('copied').textContent = '操作の記録を書き出しました';
+});
 $('reset').addEventListener('click', () => {
   Object.assign(S, { ...DEFAULTS, volume: S.volume, mute: S.mute, tune: {} });
   saveSettings(S);
@@ -1801,4 +1822,5 @@ $('gloss-tabs').addEventListener('click', (e) => {
 $('gloss-menu').addEventListener('focusin', (e) => renderGlossDetail(e.target.closest('button')?.dataset.gl));
 $('gloss-menu').addEventListener('pointerover', (e) => e.target.closest('button')?.focus());
 
+if (!TEST) startPlaylog();
 show('title');
